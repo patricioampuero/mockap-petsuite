@@ -1292,3 +1292,13 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
 - Cambio realizado: los cuatro enlaces inferiores de registro e ingreso tienen el mismo ancho y borde alineado. Se quitó el recuadro adicional que rodeaba solo a los dos primeros; «Explora sin crear una cuenta» conserva su función de encabezado y la separación entre grupos.
 - Motivo: evitar que los botones de Explorar y Adopciones quedaran encajonados respecto a Inicio y Planes.
 - Verificación ejecutada: revisión con Edge Chromium a 390 y 1366 px, en claro y oscuro, y a anchos efectivos de 1920 a 7680 px; sin desbordamiento horizontal ni errores de JavaScript. `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` y `git diff --check`.
+
+### Image Cropper antes de subir fotos públicas
+
+- Fecha: 2026-11-26.
+- Rama: `arman/image-cropper-frontend-branch`, creada desde `origin/main` tras actualizar `main`.
+- Archivos agregados: `src/shared/image-cropper.tsx`, `src/shared/recorte.ts` y `src/shared/recorte.test.mjs`.
+- Archivos modificados: `src/shared/fotos.ts`, `src/shared/foto-editable.tsx`, `src/shared/accessibility.ts`, `src/modules/business/business-profile.tsx`, `src/modules/ong/adoption.tsx`, `src/modules/ong/ong-profile.tsx`, `src/styles/design-pro.css`, `package.json` y `AGENTS.md`.
+- Cambio realizado: al elegir una foto para mascotas, animales en adopción, productos del catálogo, muro o portadas de negocios y ONG se abre un recortador con arrastre, zoom, controles de posición accesibles con teclado, confirmación y cancelación. Mascotas y productos usan marco cuadrado; portadas, 16:9; publicaciones permiten conservar la foto completa o elegir 4:3 o cuadrado. El recorte se dibuja en el mismo canvas que reduce y codifica a JPEG: se sube una sola vez, sin EXIF, mediante `POST /imagenes` y los mismos ids/URLs. Cancelar no sube nada. Los PDF y fotos de documentos de validación conservan su flujo anterior. El diálogo de recorte funciona encima de los formularios modales sin que Escape cierre ambos.
+- Motivo: dejar que cada persona decida el encuadre que se verá en PetSuite, sin cambiar el API ni la estructura de la base.
+- Verificación ejecutada: `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` (61/61, incluidas 2 pruebas nuevas de geometría) y `git diff --check`. Edge Chromium a 320 y 1366 px en claro y 390 px en oscuro: cancelar sin crear imagen, guardar una foto cuadrada que conserva solo la mitad azul de una imagen de dos colores, sin EXIF ni desbordamiento; dentro del editor del muro, Escape cierra solo el recortador y se puede elegir foto completa o 4:3; portada del negocio 16:9, cancelación y confirmación. Sin errores de JavaScript. Los guiones de navegador quedan fuera del repositorio.

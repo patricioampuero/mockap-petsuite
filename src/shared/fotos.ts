@@ -2,6 +2,7 @@
 // pierden los metadatos de la cámara, incluida la ubicación GPS (una foto de la mascota no revela dónde vive el tutor).
 import { api, modoDemo } from './api'
 import { MAX_BYTES_IMAGEN } from './imagenes'
+import type { Recorte } from './recorte'
 
 export type FotoSubida = { id: string; url: string }
 
@@ -41,18 +42,22 @@ async function abrirImagen(archivo: File): Promise<{ fuente: CanvasImageSource; 
  * Reduce la foto (lado mayor de 1280 px; 720 px en la demo, que guarda todo en el navegador) y la deja en JPEG.
  * Un documento fotografiado usa un lado mayor más grande para que se pueda leer.
  */
-export async function prepararFoto(archivo: File, { ladoMax: lado, maxBytes = MAX_BYTES_IMAGEN }: { ladoMax?: number; maxBytes?: number } = {}): Promise<{ datos: string; tipo: 'image/jpeg' }> {
+export async function prepararFoto(archivo: File, { ladoMax: lado, maxBytes = MAX_BYTES_IMAGEN, recorte }: { ladoMax?: number; maxBytes?: number; recorte?: Recorte } = {}): Promise<{ datos: string; tipo: 'image/jpeg' }> {
   // Algunas galerías de Android entregan la foto sin tipo: en ese caso se intenta abrir igual.
   if (archivo.type && !archivo.type.startsWith('image/')) throw new Error('Elige una foto (JPG, PNG o WebP)')
   if (archivo.size > 30_000_000) throw new Error('La foto es demasiado grande')
   const imagen = await abrirImagen(archivo)
-  const ladoMax = lado ?? (modoDemo ? 720 : 1280)
-  const escala = Math.min(1, ladoMax / Math.max(imagen.ancho, imagen.alto))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(imagen.ancho * escala))
-  canvas.height = Math.max(1, Math.round(imagen.alto * escala))
-  canvas.getContext('2d')!.drawImage(imagen.fuente, 0, 0, canvas.width, canvas.height)
-  imagen.cerrar()
+  let canvas: HTMLCanvasElement
+  try {
+    const area = recorte ?? { x: 0, y: 0, ancho: imagen.ancho, alto: imagen.alto }
+    if (![area.x, area.y, area.ancho, area.alto].every(Number.isFinite) || area.x < 0 || area.y < 0 || area.ancho <= 0 || area.alto <= 0 || area.x + area.ancho > imagen.ancho + 0.01 || area.y + area.alto > imagen.alto + 0.01) throw new Error('El recorte no cabe en la foto')
+    const ladoMax = lado ?? (modoDemo ? 720 : 1280)
+    const escala = Math.min(1, ladoMax / Math.max(area.ancho, area.alto))
+    canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(area.ancho * escala))
+    canvas.height = Math.max(1, Math.round(area.alto * escala))
+    canvas.getContext('2d')!.drawImage(imagen.fuente, area.x, area.y, area.ancho, area.alto, 0, 0, canvas.width, canvas.height)
+  } finally { imagen.cerrar() }
   let calidad = modoDemo ? 0.72 : 0.82
   let blob = await aBlob(canvas, calidad)
   while (blob.size > maxBytes * 0.9 && calidad > 0.4) { calidad -= 0.12; blob = await aBlob(canvas, calidad) }
@@ -63,6 +68,6 @@ export async function prepararFoto(archivo: File, { ladoMax: lado, maxBytes = MA
 export const archivoBase64 = (archivo: Blob) => aBase64(archivo)
 
 /** Prepara y sube la foto; devuelve su id (para asociarla) y su dirección. */
-export async function subirFoto(archivo: File): Promise<FotoSubida> {
-  return api<FotoSubida>('/imagenes', { method: 'POST', body: await prepararFoto(archivo) })
+export async function subirFoto(archivo: File, recorte?: Recorte): Promise<FotoSubida> {
+  return api<FotoSubida>('/imagenes', { method: 'POST', body: await prepararFoto(archivo, { recorte }) })
 }

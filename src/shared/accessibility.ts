@@ -45,6 +45,9 @@ export function useModalFocus<T extends HTMLElement>(onClose: () => void, initia
     document.body.style.overflow = 'hidden'
 
     const onKeyDown = (event: KeyboardEvent) => {
+      // Un recortador puede abrirse encima de un formulario que ya es un diálogo.
+      // Solo el diálogo superior debe gestionar Escape y el recorrido del foco.
+      if ([...document.querySelectorAll<HTMLElement>('.modal-backdrop [role="dialog"]')].at(-1) !== modal) return
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
@@ -68,7 +71,8 @@ export function useModalFocus<T extends HTMLElement>(onClose: () => void, initia
       for (const sibling of inertSiblings) sibling.inert = false
       document.body.style.overflow = previousOverflow
       queueMicrotask(() => {
-        if (document.querySelector('.modal-backdrop [role="dialog"]')) return
+        const dialogoRestante = [...document.querySelectorAll<HTMLElement>('.modal-backdrop [role="dialog"]')].at(-1)
+        if (dialogoRestante && !dialogoRestante.contains(openerRef.current)) return
         if (openerRef.current?.isConnected) openerRef.current.focus()
         else document.querySelector<HTMLElement>('[aria-current="page"]')?.focus()
       })
