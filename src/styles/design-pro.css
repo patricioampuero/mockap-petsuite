@@ -939,14 +939,13 @@ body:has(.public-site) { min-width: 0; }
 .login-card .login-switch { justify-self: center; }
 .login-extra-links { display: grid; gap: var(--space-2); margin-block-start: var(--space-3); }
 .login-explore-links {
-  display: grid; gap: var(--space-1); padding: var(--space-3);
-  border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
+  display: grid; gap: var(--space-2);
 }
 .login-explore-links p {
   margin: 0; padding-inline: var(--space-3);
   color: var(--color-text-secondary); font-size: 0.8rem; font-weight: 650;
 }
+.login-extra-links > .text-button:first-of-type { margin-block-start: var(--space-2); }
 .login-extra-links .text-button {
   display: flex; justify-content: flex-start; width: 100%; min-height: 44px;
   padding: var(--space-2) var(--space-3);

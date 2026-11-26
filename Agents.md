@@ -1284,3 +1284,11 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
 - Cambio realizado: en `#registro` los consentimientos presentan casillas de tamaño normal junto a su texto, con un bloque legible en claro y oscuro; los selectores tienen la misma altura que los campos. Los enlaces de Explorar, Adopciones, Inicio y Planes están agrupados y se muestran como botones en registro e ingreso. Se quitaron los accesos rápidos a cuentas demo de `#ingresar`. Al alejar el zoom, la columna de la foto deja de crecer sola; la columna derecha crece gradualmente, mientras el formulario mantiene un ancho de lectura y su texto, controles y espacios aumentan de tamaño juntos. El ingreso conserva su composición habitual a 1920 px y el ajuste compartido alcanza también confirmación y recuperación de la cuenta.
 - Motivo: corregir el aspecto de las zonas marcadas en el registro y evitar tanto una foto dominante como controles enormes con texto diminuto al reducir el zoom, respetando el ingreso sin cuentas demo indicado por el usuario.
 - Verificación ejecutada: `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` (59/59) y `git diff --check`. Revisión con Edge Chromium a 390 y 1366 px en claro y oscuro; distribución de registro, ingreso y recuperación a 1920, 1921, 2000, 2200, 3840 y 7680 px de ancho efectivo; captura reducida a 1920 px del registro a 7680 px para revisar legibilidad y proporciones. Sin desbordamiento horizontal ni errores de JavaScript. La casilla se activa al pulsar su etiqueta y no aparecen cuentas demo en Ingresar.
+
+### Botones alineados en registro e ingreso
+
+- Fecha: 2026-11-26.
+- Archivos modificados: `src/styles/design-pro.css` y `AGENTS.md`.
+- Cambio realizado: los cuatro enlaces inferiores de registro e ingreso tienen el mismo ancho y borde alineado. Se quitó el recuadro adicional que rodeaba solo a los dos primeros; «Explora sin crear una cuenta» conserva su función de encabezado y la separación entre grupos.
+- Motivo: evitar que los botones de Explorar y Adopciones quedaran encajonados respecto a Inicio y Planes.
+- Verificación ejecutada: revisión con Edge Chromium a 390 y 1366 px, en claro y oscuro, y a anchos efectivos de 1920 a 7680 px; sin desbordamiento horizontal ni errores de JavaScript. `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` y `git diff --check`.
