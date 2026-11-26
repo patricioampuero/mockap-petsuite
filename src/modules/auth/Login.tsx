@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { QrCode, Store, Users } from 'lucide-react'
-import { ApiError, api, enlaceDemo, errorText, modoDemo, sessionFrom, setSession, type AuthResponse, type Comuna, type Session } from '../../shared/api'
+import { ApiError, api, enlaceDemo, errorText, sessionFrom, setSession, type AuthResponse, type Comuna, type Session } from '../../shared/api'
 import { CORREO_SIN_CONFIRMAR, SEGUNDOS_ENTRE_ENVIOS, VIGENCIA_HORAS } from '../../shared/cuentas'
 import { emailSchema, loginSchema, registrationSchema } from '../../shared/validators'
 import { LogoMark } from '../../shared/media'
@@ -8,20 +8,6 @@ import { LogoMark } from '../../shared/media'
 // login: ingresar; register: crear cuenta; recover: pedir enlace para una contraseña nueva;
 // pending: la cuenta espera que se confirme el correo.
 type Mode = 'login' | 'register' | 'recover' | 'pending'
-
-// Actores principales primero (tutor, Pyme, ONG); después los internos de una Pyme y los de PetSuite.
-// Solo existen en la demostración: la versión real no tiene cuentas de prueba.
-const demoAccounts: { label: string; correo: string; detalle: string }[] = [
-  { label: 'Tutor', correo: 'tutor@petsuite.cl', detalle: 'Ficha Única y QR' },
-  { label: 'Pyme Plata', correo: 'tienda@petsuite.cl', detalle: 'Tienda con sucursal' },
-  { label: 'Veterinaria Oro', correo: 'veterinaria@petsuite.cl', detalle: 'Dueña de la clínica' },
-  { label: 'Pyme morosa', correo: 'peluqueria@petsuite.cl', detalle: 'Bajó a Gratis' },
-  { label: 'ONG', correo: 'ong@petsuite.cl', detalle: 'Perfil, cupones y adopción' },
-  { label: 'Jefe de local', correo: 'jefe@petsuite.cl', detalle: 'Sucursal Puerto Montt' },
-  { label: 'Clínico', correo: 'clinico@petsuite.cl', detalle: 'Personal veterinario' },
-  { label: 'Asesor', correo: 'asesor@petsuite.cl', detalle: 'Cuentas y aprobaciones' },
-  { label: 'Admin', correo: 'admin@petsuite.cl', detalle: 'Plataforma y privacidad' },
-]
 
 const titles: Record<Exclude<Mode, 'pending'>, [string, string, string]> = {
   login: ['BIENVENIDO DE VUELTA', 'Ingresa a tu cuenta', 'Organiza todo lo importante para tus mascotas.'],
@@ -131,21 +117,25 @@ export function Login({ onLogin, initialMode = 'login' }: { onLogin: (session: S
       {mode !== 'recover' && <label>Contraseña<input {...fieldProps('password')} value={password} onChange={e => { setPassword(e.target.value); clearField('password') }} type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>}
       {mode === 'login' && <button type="button" className="text-button login-forgot" onClick={() => go('recover')}>¿Olvidaste tu contraseña?</button>}
       {mode === 'register' && <div className="consent-block" role="group" aria-label="Consentimientos">
-        <label className="permanent-choice"><input {...fieldProps('terms')} type="checkbox" checked={terms} onChange={e => { setTerms(e.target.checked); clearField('terms') }} /> Acepto los términos de uso (obligatorio)</label>
-        <label className="permanent-choice"><input {...fieldProps('privacy')} type="checkbox" checked={privacy} onChange={e => { setPrivacy(e.target.checked); clearField('privacy') }} /> Autorizo a PetSuite a tratar mis datos personales para prestar el servicio, según el aviso de privacidad (obligatorio)</label>
-        <label className="permanent-choice"><input type="checkbox" checked={marketing} onChange={e => setMarketing(e.target.checked)} /> Quiero recibir novedades y ofertas de negocios aliados (opcional)</label>
+        <label className="permanent-choice"><input {...fieldProps('terms')} type="checkbox" checked={terms} onChange={e => { setTerms(e.target.checked); clearField('terms') }} /><span>Acepto los términos de uso (obligatorio)</span></label>
+        <label className="permanent-choice"><input {...fieldProps('privacy')} type="checkbox" checked={privacy} onChange={e => { setPrivacy(e.target.checked); clearField('privacy') }} /><span>Autorizo a PetSuite a tratar mis datos personales para prestar el servicio, según el aviso de privacidad (obligatorio)</span></label>
+        <label className="permanent-choice"><input type="checkbox" checked={marketing} onChange={e => setMarketing(e.target.checked)} /><span>Quiero recibir novedades y ofertas de negocios aliados (opcional)</span></label>
         <small className="muted">Ley 21.719: puedes revisar, descargar o pedir la eliminación de tus datos y retirar los consentimientos opcionales en Configuración &gt; Privacidad y datos.</small></div>}
       {error && <div id={errorField ? 'login-field-error' : undefined} className="form-error" role={errorField ? undefined : 'alert'}>{error}</div>}
       {status}
       <DemoLink href={demoLink} />
       <button className="primary full" disabled={busy}>{busy ? 'Un momento...' : mode === 'login' ? 'Ingresar' : mode === 'register' ? 'Crear cuenta' : 'Enviar enlace'}</button>
-      <button type="button" className="text-button" onClick={() => go(mode === 'login' ? 'register' : 'login')}>{mode === 'login' ? '¿No tienes cuenta? Regístrate' : 'Ya tengo cuenta'}</button>
-      {mode === 'login' && modoDemo && <><div className="login-divider"><span>cuentas de demostración · clave petsuite123</span></div><div className="demo-roles">{demoAccounts.map(a => <button type="button" key={a.correo} className="demo-role" title={a.detalle} onClick={() => { setEmail(a.correo); setPassword('petsuite123'); setError(''); setErrorField('') }}>{a.label}</button>)}</div></>}
-      <a className="text-button" href="#explorar">Explorar veterinarias, tiendas y peluquerías (sin cuenta)</a>
-      <a className="text-button" href="#adopciones">Ver animales en adopción (sin cuenta)</a>
-      <a className="text-button" href="#">Volver al inicio</a>
-      <a className="text-button" href="#planes">¿Tienes un negocio? Revisa los planes Gratis, Bronce, Plata y Oro</a>
-      <p className="terms">Al ingresar aceptas nuestros <u>términos de uso</u> y <u>política de privacidad</u>.</p>
+      <button type="button" className={mode === 'register' ? 'text-button login-switch' : 'text-button'} onClick={() => go(mode === 'login' ? 'register' : 'login')}>{mode === 'login' ? '¿No tienes cuenta? Regístrate' : 'Ya tengo cuenta'}</button>
+      <nav className="login-extra-links" aria-label="Otras opciones">
+        <div className="login-explore-links">
+          <p>Explora sin crear una cuenta</p>
+          <a className="text-button" href="#explorar">Veterinarias, tiendas y peluquerías</a>
+          <a className="text-button" href="#adopciones">Animales en adopción</a>
+        </div>
+        <a className="text-button" href="#">Volver al inicio</a>
+        <a className="text-button" href="#planes">¿Tienes un negocio? Revisa los planes Gratis, Bronce, Plata y Oro</a>
+      </nav>
+      <p className="terms">{mode === 'register' ? 'Al crear tu cuenta aceptas nuestros ' : 'Al ingresar aceptas nuestros '}<u>términos de uso</u> y <u>política de privacidad</u>.</p>
     </form>
   </AuthShell>
 }

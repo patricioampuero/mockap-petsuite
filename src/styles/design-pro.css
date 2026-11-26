@@ -892,3 +892,67 @@ body:has(.public-site) { min-width: 0; }
 .catalog-item:has(> .pet-photo-editor) > .catalog-item-main { flex: 1 1 260px; min-width: 0; }
 .catalog-item:has(> .pet-photo-editor) > .qr-actions { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-end; }
 .catalog-item:has(> .pet-photo-editor) > .qr-actions > button { white-space: nowrap; }
+
+/* Al alejar el zoom, el ancho CSS crece: la foto y el formulario ocupan columnas
+   proporcionales, pero el contenido mantiene un ancho de lectura y escala junto
+   con ellas. AuthShell también cubre confirmación y recuperación de cuentas. */
+@media (min-width: 1921px) {
+  /* A 1920px conserva los 540px originales; a anchos mayores aumenta sin saltos. */
+  .login-page { grid-template-columns: minmax(0, 1fr) minmax(540px, calc(49.3vw - 406px)); }
+  .login-art .brand, .login-art .art-footer { zoom: calc(100vw / 1920px); }
+  .login-art .art-copy { width: min(78%, 450px); max-width: none; zoom: calc(100vw / 1920px); }
+  .login-card { width: min(82%, 360px); zoom: calc(100vw / 1920px); }
+}
+
+.login-card:has(.consent-block) > label { font-size: 0.85rem; color: var(--color-text-primary); }
+[data-mode="dark"] .login-card > label { color: var(--color-text-primary); }
+.login-card select {
+  width: 100%; min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md);
+  background: var(--color-bg-surface-adjusted); color: var(--color-text-primary);
+  font: inherit;
+}
+.login-card .consent-block {
+  gap: var(--space-2); padding: var(--space-3);
+  border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+}
+.login-card .consent-block label.permanent-choice {
+  align-items: flex-start; gap: var(--space-3) !important; min-height: 44px;
+  padding: var(--space-2); border-radius: var(--radius-sm);
+  color: var(--color-text-primary); font-size: 0.85rem; line-height: 1.45;
+  cursor: pointer;
+}
+.login-card .consent-block label.permanent-choice:hover { background: var(--color-bg-subtle); }
+.login-card .consent-block label.permanent-choice span { flex: 1; min-width: 0; }
+.login-card .consent-block input[type="checkbox"] {
+  flex: none; width: 18px; min-width: 18px; height: 18px; min-height: 18px;
+  margin: 1px 0 0; padding: 0; border-radius: 4px;
+  background: var(--color-bg-surface-adjusted); box-shadow: none;
+  accent-color: var(--color-accent-solid);
+}
+.login-card .consent-block input[type="checkbox"]:focus-visible { outline: 2px solid var(--color-accent-solid); outline-offset: 3px; }
+.login-card .consent-block > small {
+  padding: var(--space-2); color: var(--color-text-secondary);
+  font-size: 0.78rem; line-height: 1.5;
+}
+.login-card .login-switch { justify-self: center; }
+.login-extra-links { display: grid; gap: var(--space-2); margin-block-start: var(--space-3); }
+.login-explore-links {
+  display: grid; gap: var(--space-1); padding: var(--space-3);
+  border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg);
+  background: var(--color-bg-surface);
+}
+.login-explore-links p {
+  margin: 0; padding-inline: var(--space-3);
+  color: var(--color-text-secondary); font-size: 0.8rem; font-weight: 650;
+}
+.login-extra-links .text-button {
+  display: flex; justify-content: flex-start; width: 100%; min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md);
+  background: var(--color-bg-surface); box-shadow: var(--shadow-xs);
+  font-size: 0.85rem; line-height: 1.45; text-align: start;
+}
+.login-extra-links .text-button:hover { border-color: var(--color-accent-solid); background: var(--color-bg-subtle); }
+.login-card:has(.consent-block) .terms { margin: 0; color: var(--color-text-muted); font-size: 0.75rem; }

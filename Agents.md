@@ -1273,3 +1273,14 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
     - La ONG cambia la foto de un animal, publica uno nuevo con foto y guarda la portada.
     - A 390 px de ancho no hay desborde horizontal.
 - Pendiente en la base real: aplicar las migraciones 008 a 012 antes de cargar la demostración. Sin la 008 no existe la tabla de fotos, y eso explica que no se pudieran subir imágenes.
+
+## 2026-11-26
+
+### Registro y acceso: consentimientos, enlaces y zoom reducido
+
+- Fecha: 2026-11-26.
+- Rama: `arman/registro-consentimientos-zoom-branch`, creada desde `origin/main` tras actualizar `main`.
+- Archivos modificados: `src/modules/auth/Login.tsx`, `src/styles/design-pro.css` y `AGENTS.md`.
+- Cambio realizado: en `#registro` los consentimientos presentan casillas de tamaño normal junto a su texto, con un bloque legible en claro y oscuro; los selectores tienen la misma altura que los campos. Los enlaces de Explorar, Adopciones, Inicio y Planes están agrupados y se muestran como botones en registro e ingreso. Se quitaron los accesos rápidos a cuentas demo de `#ingresar`. Al alejar el zoom, la columna de la foto deja de crecer sola; la columna derecha crece gradualmente, mientras el formulario mantiene un ancho de lectura y su texto, controles y espacios aumentan de tamaño juntos. El ingreso conserva su composición habitual a 1920 px y el ajuste compartido alcanza también confirmación y recuperación de la cuenta.
+- Motivo: corregir el aspecto de las zonas marcadas en el registro y evitar tanto una foto dominante como controles enormes con texto diminuto al reducir el zoom, respetando el ingreso sin cuentas demo indicado por el usuario.
+- Verificación ejecutada: `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` (59/59) y `git diff --check`. Revisión con Edge Chromium a 390 y 1366 px en claro y oscuro; distribución de registro, ingreso y recuperación a 1920, 1921, 2000, 2200, 3840 y 7680 px de ancho efectivo; captura reducida a 1920 px del registro a 7680 px para revisar legibilidad y proporciones. Sin desbordamiento horizontal ni errores de JavaScript. La casilla se activa al pulsar su etiqueta y no aparecen cuentas demo en Ingresar.
