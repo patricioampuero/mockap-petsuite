@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X } from 'lucide-react'
+import { X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useModalFocus } from './accessibility'
 import { errorText } from './api'
 import { calcularRecorte, limitar, proporcionesFoto, type ProporcionFoto, type Recorte } from './recorte'
@@ -59,6 +59,19 @@ export function ImageCropper({ archivo, proporcion, nombre, onCancelar, onGuarda
     drag.current = null
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
   }
+  const moverConTeclado = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!recorte || !dimensiones || guardando) return
+    const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+    const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown'
+    if (!horizontal && !vertical) return
+    if (horizontal && dimensiones.ancho - recorte.ancho < 0.01 || vertical && dimensiones.alto - recorte.alto < 0.01) return
+    event.preventDefault()
+    const paso = event.shiftKey ? 0.1 : 0.025
+    setPosicion(actual => ({
+      x: horizontal ? limitar(actual.x + (event.key === 'ArrowRight' ? paso : -paso), 0, 1) : actual.x,
+      y: vertical ? limitar(actual.y + (event.key === 'ArrowDown' ? paso : -paso), 0, 1) : actual.y,
+    }))
+  }
   const guardar = async () => {
     if (!recorte || !tamano.ancho || guardando) return
     setGuardando(true); setError('')
@@ -69,15 +82,15 @@ export function ImageCropper({ archivo, proporcion, nombre, onCancelar, onGuarda
     <div className="modal image-cropper-modal" ref={modalRef}>
       <button type="button" className="close" aria-label="Cerrar recortador" disabled={guardando} onClick={cancelar}><X size={20} /></button>
       <p className="eyebrow">AJUSTA TU FOTO</p><h2>Encuadra {nombre}</h2>
-      <p className="muted">Arrastra la imagen o usa los controles para elegir qué parte se verá. Nada se sube hasta que confirmes.</p>
-      <div className={`image-cropper-stage${guardando ? ' is-busy' : ''}`} ref={stageRef} style={{ aspectRatio: String(proporcionActual) }} onPointerDown={desplazar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar}>
-        {url && <img src={url} alt="Vista previa del recorte" draggable={false} onLoad={e => { setDimensiones({ ancho: e.currentTarget.naturalWidth, alto: e.currentTarget.naturalHeight }); setError('') }} onError={() => { setDimensiones(null); setError('No pudimos abrir esa foto. Prueba con otra en JPG o PNG.') }} style={recorte && escala ? { width: dimensiones!.ancho * escala, height: dimensiones!.alto * escala, left: -recorte.x * escala, top: -recorte.y * escala } : undefined} />}
+      <p className="muted" id={`${id}-instrucciones`}>Arrastra la foto dentro del marco. Con el teclado, enfoca el marco y usa las flechas para moverla. Nada se sube hasta que confirmes.</p>
+      <div className="image-cropper-canvas">
+        <div className={`image-cropper-stage${guardando ? ' is-busy' : ''}`} ref={stageRef} role="group" aria-label="Encuadre de la foto" aria-describedby={`${id}-instrucciones`} tabIndex={recorte && tamano.ancho ? 0 : -1} style={{ aspectRatio: String(proporcionActual), maxWidth: proporcionActual <= 1.1 ? 380 : proporcionActual <= 1.4 ? 440 : 520 }} onPointerDown={desplazar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onKeyDown={moverConTeclado}>
+          {url && <img src={url} alt="Vista previa del recorte" draggable={false} onLoad={e => { setDimensiones({ ancho: e.currentTarget.naturalWidth, alto: e.currentTarget.naturalHeight }); setError('') }} onError={() => { setDimensiones(null); setError('No pudimos abrir esa foto. Prueba con otra en JPG o PNG.') }} style={recorte && escala ? { width: dimensiones!.ancho * escala, height: dimensiones!.alto * escala, left: -recorte.x * escala, top: -recorte.y * escala } : undefined} />}
+        </div>
       </div>
       <div className="image-cropper-controls">
         {proporcion === 'publicacion' && <label htmlFor={`${id}-formato`}>Formato<select id={`${id}-formato`} value={formato} onChange={e => setFormato(e.target.value as typeof formato)} disabled={guardando}><option value="original">Foto completa</option><option value="horizontal">Horizontal (4:3)</option><option value="cuadrado">Cuadrado (1:1)</option></select></label>}
-        <label htmlFor={`${id}-zoom`}>Zoom<input id={`${id}-zoom`} type="range" min="1" max="3" step="0.05" value={zoom} onChange={e => setZoom(Number(e.target.value))} disabled={!dimensiones || guardando} /></label>
-        <label htmlFor={`${id}-horizontal`}>Mover a los lados<input id={`${id}-horizontal`} type="range" min="0" max="100" value={Math.round(posicion.x * 100)} onChange={e => setPosicion(p => ({ ...p, x: Number(e.target.value) / 100 }))} disabled={!recorte || dimensiones!.ancho - recorte.ancho < 0.01 || guardando} /></label>
-        <label htmlFor={`${id}-vertical`}>Mover arriba o abajo<input id={`${id}-vertical`} type="range" min="0" max="100" value={Math.round(posicion.y * 100)} onChange={e => setPosicion(p => ({ ...p, y: Number(e.target.value) / 100 }))} disabled={!recorte || dimensiones!.alto - recorte.alto < 0.01 || guardando} /></label>
+        <label htmlFor={`${id}-zoom`} className="image-cropper-zoom">Zoom<span className="image-cropper-zoom-track"><ZoomOut size={18} aria-hidden="true" /><input id={`${id}-zoom`} type="range" min="1" max="3" step="0.05" value={zoom} onChange={e => setZoom(Number(e.target.value))} disabled={!dimensiones || guardando} /><ZoomIn size={18} aria-hidden="true" /></span></label>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="image-cropper-actions"><button type="button" className="secondary" disabled={guardando} onClick={cancelar}>Cancelar</button><button type="button" className="primary" disabled={!recorte || !tamano.ancho || guardando} onClick={() => void guardar()}>{guardando ? 'Subiendo…' : 'Usar foto'}</button></div>

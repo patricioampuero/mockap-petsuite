@@ -961,13 +961,17 @@ body:has(.public-site) { min-width: 0; }
 .modal.image-cropper-modal { max-width: 620px; max-height: calc(100dvh - 32px); overflow-y: auto; background: var(--color-bg-surface); color: var(--color-text-primary); }
 .image-cropper-modal h2 { padding-inline-end: 30px; }
 .image-cropper-modal > .muted { margin: 6px 0 16px; }
-.image-cropper-stage { position: relative; width: min(100%, 50dvh, 440px); margin-inline: auto; overflow: hidden; border-radius: var(--radius-lg); background: var(--color-bg-subtle); cursor: grab; touch-action: none; user-select: none; }
+.image-cropper-canvas { display: flex; justify-content: center; align-items: center; width: 100%; padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-sidebar-bg); }
+.image-cropper-stage { position: relative; flex: none; width: 100%; overflow: hidden; outline: 2px solid var(--color-sidebar-selected); outline-offset: -2px; background: var(--color-sidebar-bg); cursor: grab; touch-action: none; user-select: none; }
 .image-cropper-stage:active { cursor: grabbing; }
+.image-cropper-stage:focus-visible { outline: 3px solid var(--color-warm); outline-offset: 2px; }
 .image-cropper-stage.is-busy { cursor: progress; pointer-events: none; }
 .image-cropper-stage img { position: absolute; max-width: none; pointer-events: none; user-select: none; }
 .image-cropper-controls { display: grid; gap: 8px; margin-block: 16px; }
 .image-cropper-controls label { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr); gap: 12px; align-items: center; color: var(--color-text-primary); font-size: 0.85rem; font-weight: 600; }
 .image-cropper-controls select { width: 100%; min-height: 40px; padding: 6px 10px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); font: inherit; }
+.image-cropper-zoom-track { display: flex; align-items: center; gap: var(--space-2); min-width: 0; color: var(--color-text-secondary); }
+.image-cropper-zoom-track svg { flex: none; }
 .image-cropper-controls input[type="range"] { width: 100%; min-height: 32px; margin: 0; padding: 0; accent-color: var(--color-accent-solid); cursor: pointer; }
 .image-cropper-controls input[type="range"]:disabled { opacity: 0.45; cursor: not-allowed; }
 .image-cropper-controls input[type="range"]:focus-visible { outline: 2px solid var(--color-accent-solid); outline-offset: 2px; }
