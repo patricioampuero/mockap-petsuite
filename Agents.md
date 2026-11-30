@@ -1349,7 +1349,7 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
   - **Privacidad**: la descarga de datos incluye los mensajes del tutor, y la supresión de la cuenta borra sus conversaciones.
   - **Demo poblada**: las consultas de `demo-poblar.mjs` pasan a chats, y se agregan 3 chats con ONG. El seed del mock trae 2 chats de Ana.
 - Motivo: el usuario notó que el tutor no veía la respuesta del negocio a su consulta. Pidió que se abriera un chat con la veterinaria o la Pyme, y lo mismo para las ONG, antes de presentar.
-- Pendiente: aplicar la migración 013 en la base real antes de fusionar, con `node --env-file=.env.production.local backend/db/migrate.mjs`.
+- Base real: la migración 013 se aplicó antes de fusionar, con `node --env-file=.env.production.local backend/db/migrate.mjs`. Las 11 consultas que había pasaron a 11 conversaciones con 18 mensajes, y las dos tablas tienen RLS. Los 3 chats con ONG de `demo-poblar.mjs` no están en la base real, porque la demo no se volvió a cargar: recargarla borraría lo creado en ella.
 - Verificación ejecutada:
   - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto y `git diff --check` correcto.
   - `npm test`: 61 de 61. La paridad suma los pasos del chat con negocio y ONG en ambos backends: validación (vacío, sin entidad, con enlace), ficha pública 422, negocio inexistente 404, cuenta sin rol de tutor 403, conversación reutilizada, jefe de local con el permiso, clínico de otra Pyme 404, ONG no verificada 404, segunda ONG sin acceso, mensajes sin leer y lectura.
