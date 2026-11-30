@@ -6,6 +6,7 @@ import { CouponList } from '../promotions/promotions'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/feedback'
 import { ShareButton } from '../../shared/share'
 import { FotoOpcional } from '../../shared/foto-editable'
+import { ChatConEntidad } from '../chat/chat'
 
 export type OngPerfil = {
   mision: string; como_ayudar: string; necesidades: string[]; voluntariado: string; horario_visitas: string
@@ -96,6 +97,7 @@ export function PublicOngProfile({ id }: { id: string }) {
       <OngHero nombre={ong.nombre} sub={`${tipoOng[ong.tipo] || ong.tipo} · ${ong.comuna}`.toUpperCase()} perfil={perfil} />
        {!!ong.animales.length ? <><div className="section-heading"><h3>Buscan un hogar</h3></div><div className="pet-grid adoption-grid">{ong.animales.map(a => <a key={a.id} className="pet-card" href="#adopciones"><Photo src={a.foto_url} nombre={a.nombre} className="pet-photo adoption-photo" /><div className="pet-info"><strong>{a.nombre}</strong><span>{a.especie}{a.edad_estimada ? ` · ${a.edad_estimada}` : ''}</span></div></a>)}</div></> : <EmptyState title="Sin animales en adopción" description="Explora otras organizaciones para encontrar a tu nuevo compañero." action="Ver adopciones" onAction={() => { window.location.hash = '#adopciones' }} />}
       <PerfilBody perfil={perfil} contacto={ong.contacto} redes={ong.redes_sociales} />
+      <ChatConEntidad tipo="ong" entidadId={id} nombre={ong.nombre} />
       <div className="section-heading"><h3>Su impacto</h3></div>
       <div className="business-stats"><div className="metric-card"><small>Animales en adopción</small><strong>{ong.animales.length}</strong><span><MapPin size={13} /> {ong.comuna}</span></div><div className="metric-card"><small>Compras con sus cupones este mes</small><strong>{ong.impacto.canjes_mes}</strong><span>{ong.impacto.aliados} {ong.impacto.aliados === 1 ? 'negocio aliado' : 'negocios aliados'}</span></div><div className="metric-card"><small>Impacto acumulado</small><strong>{ong.impacto.canjes_total}</strong><span>Canjes en negocios Pet-Care</span></div></div>
       {!!ong.cupones.length && <><div className="section-heading"><h3>Apoya comprando con sus cupones</h3></div><CouponList cupones={ong.cupones} por="negocio" /></>}

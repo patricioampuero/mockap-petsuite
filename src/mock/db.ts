@@ -80,6 +80,9 @@ export type Correo = { id: string; para: string; asunto: string; cuerpo: string;
 /** Evento contado por los límites de solicitudes (src/shared/limites.ts). */
 export type EventoLimite = { clave: string; ocurrido_en: string }
 /** Foto subida por un usuario (datos en base64). En la demo, la foto de la mascota se guarda como data: URL. */
+/** Chat entre un tutor y un negocio o una ONG (src/shared/chat.ts). Cada lado guarda hasta cuándo leyó. */
+export type ConversacionRow = { id: string; tutor_id: string; pyme_id: string | null; ong_id: string | null; creado_en: string; actualizado_en: string; leido_tutor_en: string | null; leido_entidad_en: string | null }
+export type MensajeChatRow = { id: string; conversacion_id: string; de: 'tutor' | 'entidad'; autor_id: string | null; texto: string; creado_en: string }
 export type Imagen = { id: string; dueno_id: string; tipo: string; datos: string; bytes: number; creado_en: string }
 /** Documento de validación de un negocio (src/shared/documentos.ts). En la demo, los archivos grandes van sin datos. */
 export type DocumentoPyme = ArchivoDocumento & { pyme_id: string; datos: string | null; subido_por: string | null; revisado_por: string | null }
@@ -122,11 +125,13 @@ export type Db = {
   limites: EventoLimite[]
   imagenes: Imagen[]
   documentos: DocumentoPyme[]
+  conversaciones: ConversacionRow[]
+  mensajes_chat: MensajeChatRow[]
 }
 
-// v8: documentos de validación de los negocios y pagos con Mercado Pago. Los datos anteriores se descartan.
-export const STORAGE_KEY = 'petsuite-mock-db-v8'
-try { for (const old of ['petsuite-mock-db-v1', 'petsuite-mock-db-v2', 'petsuite-mock-db-v3', 'petsuite-mock-db-v4', 'petsuite-mock-db-v5', 'petsuite-mock-db-v6', 'petsuite-mock-db-v7']) localStorage.removeItem(old) } catch { /* sin almacenamiento */ }
+// v9: chat entre tutores, negocios y ONG. Los datos anteriores se descartan.
+export const STORAGE_KEY = 'petsuite-mock-db-v9'
+try { for (const old of ['petsuite-mock-db-v1', 'petsuite-mock-db-v2', 'petsuite-mock-db-v3', 'petsuite-mock-db-v4', 'petsuite-mock-db-v5', 'petsuite-mock-db-v6', 'petsuite-mock-db-v7', 'petsuite-mock-db-v8']) localStorage.removeItem(old) } catch { /* sin almacenamiento */ }
 export const CLAVE_DEMO = 'petsuite123'
 export { VERSION_PRIVACIDAD }
 
@@ -154,7 +159,7 @@ function seed(): Db {
     comunas: ['Osorno', 'Puerto Montt', 'Castro', 'Puerto Octay', 'Purranque', 'Puyehue', 'Río Negro', 'San Juan de la Costa', 'San Pablo', 'Calbuco', 'Cochamó', 'Fresia', 'Frutillar', 'Llanquihue', 'Los Muermos', 'Maullín', 'Puerto Varas', 'Ancud', 'Chonchi', 'Curaco de Vélez', 'Dalcahue', 'Puqueldón', 'Queilén', 'Quellón', 'Quemchi', 'Quinchao', 'Chaitén', 'Futaleufú', 'Hualaihué', 'Palena'].map((nombre, i) => ({ id: i + 1, nombre })),
     usuarios: [], sesiones: {}, mascotas: [], medallas: [], escaneos: [], mensajes: [], accesos: [], pymes: [], sucursales: [], miembros: [], catalogo: [], eventos: [], contactos_pymes: [],
     suscripciones: [], pagos: [], casos_cobranza: [], publicaciones: [], comentarios: [], reacciones: [], guardados: [], reportes: [], ongs: [], animales: [], solicitudes: [], eventos_adopcion: [],
-    banners: [], convenios: [], canjes: [], correos: [], solicitudes_privacidad: [], tokens_cuenta: [], limites: [], imagenes: [], documentos: [],
+    banners: [], convenios: [], canjes: [], correos: [], solicitudes_privacidad: [], tokens_cuenta: [], limites: [], imagenes: [], documentos: [], conversaciones: [], mensajes_chat: [],
   }
   const user = (correo: string, rol: ApiRole, nombre: string, comuna: number) => {
     const creado = t()
@@ -292,6 +297,16 @@ function seed(): Db {
     { id: uid(), para: 'jefe@petsuite.cl', asunto: 'Tu cuenta de equipo en Huellitas Osorno', tipo: 'cuenta_equipo', enviado_en: t(), cuerpo: 'Hola, Paula:\n\nHuellitas Osorno te dio acceso como jefe de local de Huellitas Puerto Montt.\n\nCorreo: jefe@petsuite.cl\nClave temporal: petsuite123\n\nTe recomendamos cambiarla al ingresar.\n\nEquipo PetSuite' },
     { id: uid(), para: 'tutor@petsuite.cl', asunto: 'Bienvenida a PetSuite', tipo: 'bienvenida', enviado_en: t(), cuerpo: 'Hola, Ana:\n\nTu cuenta de tutor está lista. Crea la Ficha Única de tu mascota y activa su QR de emergencia.\n\nEquipo PetSuite' },
   )
+  // Chat: Ana conversa con Huellitas Osorno (que ya le respondió) y le pregunta a Patitas del Sur por Canela.
+  const chat = (pyme_id: string | null, ong_id: string | null, mensajes: [de: 'tutor' | 'entidad', texto: string][]) => {
+    const id = uid(), creado = t()
+    const filas = mensajes.map(([de, texto]) => ({ id: uid(), conversacion_id: id, de, autor_id: de === 'tutor' ? tutor : null, texto, creado_en: t() }))
+    const ultimo = filas.at(-1)!.creado_en
+    db.conversaciones.push({ id, tutor_id: tutor, pyme_id, ong_id, creado_en: creado, actualizado_en: ultimo, leido_tutor_en: ultimo, leido_entidad_en: filas.at(-1)!.de === 'entidad' ? ultimo : null })
+    db.mensajes_chat.push(...filas)
+  }
+  chat(shop, null, [['tutor', 'Hola, ¿tienen arnés talla M para un perro de 15 kilos?'], ['entidad', 'Hola, Ana. Sí, nos quedan dos en la sucursal de Osorno. Te lo guardamos hasta el sábado.']])
+  chat(null, patitas, [['tutor', 'Hola, ¿Canela se lleva bien con gatos? Tengo una gata de 3 años.']])
   db.solicitudes_privacidad.push({ id: uid(), usuario_id: tutor2, derecho: 'acceso', detalle: 'Quiero saber qué datos personales guarda PetSuite sobre mí.', estado: 'recibida', respuesta: null, creado_en: hace(3 * 1440), vence_en: dayOffset(27), respondido_en: null })
   return db
 }
@@ -302,6 +317,8 @@ function stored(): Db | null {
     if (!raw) return null
     const value = JSON.parse(raw) as Db
     value.contactos_pymes ??= [] // compatibilidad con datos demo guardados antes de añadir la bandeja
+    value.conversaciones ??= []
+    value.mensajes_chat ??= []
     return value
   } catch { return null /* almacenamiento no disponible o dañado */ }
 }

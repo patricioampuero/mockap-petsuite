@@ -154,9 +154,19 @@ export function poblarDemo(db) {
     ['Josefa Reyes', 'Estética Felina', 'Quiero bañar a mis dos gatos, ¿puedo llevarlos juntos?', 'Claro, los atendemos en la misma hora. Trae su transportadora.'],
     ['Martina Silva', 'Forrajería del Sur', '¿Venden arena sanitaria?', null],
   ]
+  // Cada consulta es un chat: la pregunta del tutor y, si la hubo, la respuesta 3 horas después.
+  // Lo respondido queda leído por ambos lados; lo que nadie ha respondido, sin leer para el negocio o la ONG.
+  const chat = (t, entidad, mensaje, respuesta, autorRespuesta) => {
+    const creado = hace(2 + Math.floor(azar() * 9), 10 + Math.floor(azar() * 8))
+    const respondido = respuesta ? new Date(Math.min(new Date(creado).getTime() + 3 * 3_600_000, Date.now() - 60_000)).toISOString() : null
+    const id = uid(), ultimo = respondido ?? creado
+    db.conversaciones.push({ id, tutor_id: t.id, pyme_id: entidad.pyme_id ?? null, ong_id: entidad.ong_id ?? null, creado_en: creado, actualizado_en: ultimo, leido_tutor_en: ultimo, leido_entidad_en: respondido })
+    db.mensajes_chat.push({ id: uid(), conversacion_id: id, de: 'tutor', autor_id: t.id, texto: mensaje, creado_en: creado })
+    if (respuesta) db.mensajes_chat.push({ id: uid(), conversacion_id: id, de: 'entidad', autor_id: autorRespuesta.id, texto: respuesta, creado_en: respondido })
+  }
   for (const [quien, a, mensaje, respuesta] of CONSULTAS) {
-    const t = tutor(quien), n = negocio(a), creado = hace(2 + Math.floor(azar() * 9), 10 + Math.floor(azar() * 8))
-    db.contactos_pymes.push({ id: uid(), pyme_id: n.p.id, remitente_id: t.id, remitente_nombre: t.nombre_visible, remitente_contacto: null, mensaje, estado: respuesta ? 'respondido' : 'nuevo', respuesta, creado_en: creado, respondido_en: respuesta ? new Date(new Date(creado).getTime() + 3 * 3_600_000).toISOString() : null })
+    const n = negocio(a)
+    chat(tutor(quien), { pyme_id: n.p.id }, mensaje, respuesta, n.dueno)
   }
 
   // ---------- ONG y animales en adopción ----------
@@ -203,6 +213,16 @@ export function poblarDemo(db) {
   for (const [an, quien, mensaje, estado] of SOLICITUDES) {
     const t = tutor(quien)
     db.solicitudes.push({ id: uid(), animal_id: animales[an].a.id, solicitante_nombre: t.nombre_visible, solicitante_contacto: t.correo, mensaje, estado, creado_en: hace(1 + Math.floor(azar() * 6), 20) })
+  }
+  // Chats con las ONG.
+  const CHATS_ONG = [
+    ['Josefa Reyes', 'Gatitos de Puerto Montt', '¿Mora y Tizón ya comen alimento seco? Quiero tener todo listo antes de que lleguen.', 'Sí, comen seco para gatitos remojado en agua tibia. Te paso la marca cuando nos juntemos.'],
+    ['Camila Fuentes', 'Refugio Lago Llanquihue', '¿Puedo ir a pasear perros el sábado con mi hijo de 10 años?', null],
+    ['Tomás Castillo', 'Huellas de Chiloé', '¿Reciben donaciones de mantas usadas en buen estado?', 'Sí, nos sirven mucho. Puedes dejarlas los sábados en la mañana.'],
+  ]
+  for (const [quien, nombre, mensaje, respuesta] of CHATS_ONG) {
+    const ong = ongs.find(x => x.o.nombre === nombre)
+    chat(tutor(quien), { ong_id: ong.o.id }, mensaje, respuesta, ong.dueno)
   }
 
   // ---------- Convenios con canjes y banners ----------

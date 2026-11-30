@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AlertCircle, ArrowRight, Check, CirclePlus, Eye, Heart, MapPin, PawPrint, ShieldCheck, Star, X } from 'lucide-react'
 import { PRIORIDAD_AYUDA } from '../../shared/prioridad'
 import { LogoMark, Photo } from '../../shared/media'
-import { api, errorText, iniciales, type Comuna, type FichaDatos } from '../../shared/api'
+import { api, errorText, getSession, iniciales, type Comuna, type FichaDatos } from '../../shared/api'
 import { OngProfileEditor } from './ong-profile'
 import { AdsManager, OngAgreements } from '../promotions/promotions'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/feedback'
@@ -12,6 +12,7 @@ import { Metric } from '../../shared/metric'
 import { ProfileCover } from '../../shared/profile-cover'
 import { FotoEditable, FotoOpcional } from '../../shared/foto-editable'
 import type { FotoSubida } from '../../shared/fotos'
+import { BandejaChat, ChatConEntidad } from '../chat/chat'
 
 type AnimalResumen = { id: string; nombre: string; especie: string; raza: string | null; edad_estimada: string | null; estado_salud: string | null; foto_url: string | null; ong: string; comuna: string; prioritario?: boolean }
 type OrgResumen = { id: string; nombre: string; tipo: string; comuna: string; mision: string | null; animales: number; cupones: number }
@@ -77,6 +78,8 @@ function AnimalModal({ id, onClose }: { id: string; onClose: () => void }) {
     {animal.historia && <><div className="section-heading"><h3>Su historia</h3></div><p>{animal.historia}</p></>}
     <div className="health-facts"><div><span>Estado de salud</span><strong>{animal.estado_salud || 'Consultar a la organización'}</strong></div><div><span>Vacunas registradas</span><strong>{animal.vacunas?.length ? animal.vacunas.map(v => v.nombre).join(', ') : 'Sin registro'}</strong></div></div>
     <div className="section-heading"><h3>Organización</h3></div><p><strong>{animal.ong}</strong> · {tipoOng[animal.ong_tipo] || animal.ong_tipo}</p>{animal.ong_descripcion && <p className="muted">{animal.ong_descripcion}</p>}<p><a className="text-button" href={`#ong/${animal.ong_id}`}>Ver perfil, necesidades y cómo donar</a></p>
+    {/* Con cuenta de tutor se puede preguntar antes de postular; la solicitud de adopción sigue abajo. */}
+    {getSession()?.rol === 'tutor' && <ChatConEntidad tipo="ong" entidadId={animal.ong_id} nombre={animal.ong} />}
     {sent ? <div className="alert-card"><div className="alert-icon"><Check size={22} /></div><div><strong>Solicitud enviada</strong><p>La organización revisará tu mensaje y coordinará la entrega contigo por el medio que compartiste. Tus datos no se muestran públicamente.</p></div></div>
       : <form onSubmit={submit} noValidate><div className="section-heading"><h3>Quiero adoptar a {animal.nombre}</h3></div>
         <p className="muted">Tu mensaje llega solo a la organización. El nombre y el contacto son opcionales; sin un medio de contacto la organización no podrá responderte.</p>
@@ -105,6 +108,8 @@ export function OngArea({ active }: { active: string }) {
   if (active === 'ong-profile') return <OngProfileEditor />
   if (active === 'ong-agreements') return <OngAgreements />
   if (active === 'ong-ads') return <AdsManager base="/ong" autor="ong" />
+  if (active === 'ong-messages') return <BandejaChat fuente="/ong/conversaciones" lado="entidad" eyebrow="TU ORGANIZACIÓN EN PETSUITE" titulo="Mensajes" descripcion="Tutores que te escriben desde tu perfil público o desde la ficha de tus animales. Lo que respondas lo leen en su bandeja de Mensajes."
+    vacio={{ titulo: 'Aún no tienes mensajes', texto: ong.estado_verificacion === 'aprobada' ? 'Cuando un tutor te escriba desde tu perfil o la ficha de un animal, la conversación aparecerá aquí.' : 'Los tutores podrán escribirte cuando el equipo PetSuite verifique tu organización.' }} />
   return <Overview ong={ong} />
 }
 

@@ -393,6 +393,31 @@ test('directorio y Pymes: perfil, consultas, catálogo, métricas, suscripción,
     await call('PATCH', `/pymes/${vet}/contactos/${consulta.id}`, { estado: 'leido' }, 'veterinaria')
     await call('GET', '/mis-contactos-pyme', undefined, 'tutor')
 
+    // Chat con el negocio: una conversación por pareja (el mensaje nuevo se suma a la que ya existía) y responden
+    // el dueño y el equipo con el módulo de consultas.
+    await call('GET', '/conversaciones', undefined, 'tutor')
+    await call('POST', '/conversaciones', { pyme_id: shop, texto: '   ' }, 'tutor')
+    await call('POST', '/conversaciones', { texto: 'Hola' }, 'tutor')
+    await call('POST', '/conversaciones', { pyme_id: shop, texto: 'Visiten www.ejemplo.cl' }, 'tutor')
+    await call('POST', '/conversaciones', { pyme_id: publica, texto: '¿Tienen alimento para conejos?' }, 'tutor')
+    await call('POST', '/conversaciones', { pyme_id: 'no-existe', texto: 'Hola' }, 'tutor')
+    await call('POST', '/conversaciones', { pyme_id: shop, texto: 'Hola' }, 'tienda')
+    const { data: chat } = await call('POST', '/conversaciones', { pyme_id: shop, texto: '¿Tienen collares reflectantes?' }, 'tutor')
+    await call('POST', '/conversaciones', { pyme_id: shop, texto: 'Es para un perro mediano.' }, 'tutor')
+    await call('GET', `/pymes/${shop}/conversaciones`, undefined, 'tienda')
+    await call('GET', `/pymes/${shop}/conversaciones`, undefined, 'jefe')
+    await call('GET', `/pymes/${vet}/conversaciones`, undefined, 'clinico')
+    await call('GET', `/conversaciones/${chat.id}`, undefined, 'veterinaria')
+    await call('GET', `/conversaciones/${chat.id}`, undefined, 'tienda')
+    await call('GET', `/pymes/${shop}/conversaciones`, undefined, 'jefe')
+    await call('POST', `/conversaciones/${chat.id}/mensajes`, { texto: 'Sí, en tres tallas.' }, 'jefe')
+    await call('POST', `/conversaciones/${chat.id}/mensajes`, { texto: 'Hola' }, 'clinico')
+    await call('POST', `/conversaciones/${chat.id}/mensajes`, { texto: '   ' }, 'tienda')
+    await call('GET', '/conversaciones', undefined, 'tutor')
+    await call('GET', `/conversaciones/${chat.id}`, undefined, 'tutor')
+    await call('GET', '/conversaciones', undefined, 'tutor')
+    await call('GET', '/conversaciones/no-existe', undefined, 'tutor')
+
     // Catálogo con ofertas y cupos por plan.
     await call('GET', `/pymes/${shop}/catalogo`, undefined, 'tienda')
     await call('POST', `/pymes/${shop}/catalogo`, { tipo: 'producto', nombre: 'Cama', oferta: { precio_clp: 1000, desde: dia(0), hasta: dia(5) } }, 'tienda')
@@ -634,6 +659,20 @@ test('adopción y ONG: catálogo, solicitudes, traspaso de la ficha, registro, p
     await call('POST', `/adopciones/${canela}/solicitudes`, { mensaje: 'También me interesa adoptarla.', contacto: '+56 9 8888 7777' })
     await call('POST', `/adopciones/${borrador}/solicitudes`, { mensaje: 'Me interesa adoptarlo pronto.' })
     assert.ok(sol)
+
+    // Chat con la ONG: solo con una organización verificada, y responde su dueña.
+    const rescate = idDe(semilla.ongs, 'nombre', 'Rescate Nuevo')
+    await call('POST', '/conversaciones', { ong_id: rescate, texto: 'Hola' }, 'tutor2')
+    await call('POST', '/conversaciones', { ong_id: patitas, pyme_id: patitas, texto: 'Hola' }, 'tutor2')
+    const { data: conversacion } = await call('POST', '/conversaciones', { ong_id: patitas, texto: '¿Bruno se lleva bien con niños?' }, 'tutor2')
+    await call('GET', '/ong/conversaciones', undefined, 'ong')
+    await call('GET', '/ong/conversaciones', undefined, 'ong2')
+    await call('GET', '/ong/conversaciones', undefined, 'tutor')
+    await call('POST', `/conversaciones/${conversacion.id}/mensajes`, { texto: 'Sí, es muy tranquilo.' }, 'ong')
+    await call('POST', `/conversaciones/${conversacion.id}/mensajes`, { texto: 'Hola' }, 'ong2')
+    await call('GET', '/conversaciones', undefined, 'tutor2')
+    await call('GET', `/conversaciones/${conversacion.id}`, undefined, 'tutor2')
+    await call('GET', `/conversaciones/${conversacion.id}`, undefined, 'tutor')
 
     await call('GET', '/ong/mia', undefined, 'ong')
     await call('GET', '/ong/mia', undefined, 'tutor')

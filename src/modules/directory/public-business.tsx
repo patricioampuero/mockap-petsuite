@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, Clock3, Info, MapPin, MessageCircle, Navigation, Phone, ShieldCheck } from 'lucide-react'
-import { api, errorText, getSession, type PymePerfil } from '../../shared/api'
+import { api, errorText, type PymePerfil } from '../../shared/api'
 import { FICHA_PUBLICA } from '../../shared/fichas'
 import { Photo, fotoNegocio } from '../../shared/media'
 import { ErrorState, LoadingState } from '../../shared/feedback'
 import { ShareButton } from '../../shared/share'
 import { CouponList } from '../promotions/promotions'
 import { PublicFooter, PublicHeader } from '../landing/public-layout'
-import { BranchList, BusinessCatalog, BusinessContactForm, diaLabel, trackEvento } from './directory'
+import { BranchList, BusinessCatalog, diaLabel, trackEvento } from './directory'
+import { ChatConEntidad } from '../chat/chat'
 import { directionsUrl, statusForBusiness } from './directory-hours'
 import { ExploreMap, ultimaBusqueda } from './explore'
 import { SELLO, rubroLabel } from './explore-search'
@@ -75,9 +76,7 @@ export function PublicBusiness({ id }: { id: string }) {
           </div>
           {pyme.sin_reclamar
             ? <div className="local-card local-card-login local-card-claim"><p className="muted">{FICHA_PUBLICA.sinConsultas}</p><h2>¿Es tu negocio?</h2><p className="muted">{FICHA_PUBLICA.reclamar}</p><a className="primary" href="#registro">Crear cuenta de Pyme</a></div>
-            : getSession()
-              ? <BusinessContactForm id={id} nombre={pyme.nombre_comercial} />
-              : <div className="local-card local-card-login"><h2>Escríbele por PetSuite</h2><p className="muted">Crea una cuenta gratis o ingresa para enviarle una consulta y leer su respuesta.</p><a className="primary" href="#registro">Crear cuenta gratis</a><a className="text-button" href="#ingresar">Ya tengo cuenta</a></div>}
+            : <ChatConEntidad tipo="pyme" entidadId={id} nombre={pyme.nombre_comercial} className="local-card" />}
         </aside>
       </div>
     </main>

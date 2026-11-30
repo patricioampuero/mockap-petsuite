@@ -70,6 +70,8 @@ export async function filas(db) {
     ['imagenes', db.imagenes.map(i => ({ ...i, datos: Buffer.from(i.datos, 'base64') }))],
     // En la demo, un documento grande se guarda sin su contenido: en la base queda un byte, para respetar la restricción.
     ['documentos_pyme', (db.documentos ?? []).map(d => ({ ...d, datos: d.datos ? Buffer.from(d.datos, 'base64') : Buffer.alloc(1) }))],
+    ['conversaciones', db.conversaciones ?? []],
+    ['mensajes_chat', db.mensajes_chat ?? []],
   ]
 }
 

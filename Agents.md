@@ -1312,3 +1312,46 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
 - Motivo: acercar la edición al flujo visual de X/Twitter sin perder la accesibilidad ni la precisión del recorte.
 - Foto de perfil: no se agregó; `usuarios` no tiene una referencia al avatar y persistirla entre dispositivos requeriría una migración. El usuario eligió mantener la base intacta, por lo que no se simula una foto guardada solo en el navegador.
 - Verificación ejecutada: `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` y `git diff --check`. En Edge Chromium a 320, 390 y 1366 px: un solo control de zoom, arrastre con ratón y flechas, recorte cuadrado guardado sin EXIF, cancelación sin subida, editor del muro con Escape y portada 16:9; sin errores de JavaScript ni desbordamiento horizontal. Revisión visual en claro y oscuro.
+
+## 2026-11-30
+
+### Chat del tutor con negocios y ONG
+
+- Fecha: 2026-11-30.
+- Rama: `patricioampuero/chat-tutor-negocio-ong`, creada desde `origin/main`.
+- Archivos agregados: `backend/db/migrations/013_conversaciones.sql`, `backend/api/chat.ts`, `src/shared/chat.ts`, `src/mock/chat.ts` y `src/modules/chat/chat.tsx`.
+- Archivos modificados:
+  - API: `backend/api/index.ts` y `backend/api/privacidad.ts`.
+  - Mock: `src/mock/server.ts`, `src/mock/db.ts` (clave `petsuite-mock-db-v9`) y `src/mock/suite.ts`.
+  - Base y demo: `backend/db/seed.mjs` y `backend/db/demo-poblar.mjs`.
+  - Compartidos: `src/shared/limites.ts`.
+  - Interfaz: `src/App.tsx`, `src/modules/directory/directory.tsx`, `src/modules/directory/public-business.tsx`, `src/modules/business/business-contacts.tsx`, `src/modules/ong/adoption.tsx`, `src/modules/ong/ong-profile.tsx`, `src/modules/tutor/tutor.tsx` y `src/styles/design-pro.css`.
+  - Otros: `backend/api/paridad.test.mjs` y `AGENTS.md`.
+- Cambio realizado:
+  - **Una conversación por pareja.** El tutor escribe a un negocio validado o a una ONG verificada, y su mensaje nuevo se suma a la conversación que ya tenían. Del lado del negocio responden el dueño y el equipo con el módulo de consultas. Del lado de la ONG responde su dueña. Una ficha con información pública responde 422, porque nadie del local leería el mensaje.
+  - **Rutas**, iguales en el mock y el API:
+    - `POST /conversaciones` (abre o continúa la conversación).
+    - `GET /conversaciones` (las del tutor).
+    - `GET /conversaciones/:id` (la abre y la marca como leída para ese lado).
+    - `POST /conversaciones/:id/mensajes`.
+    - `GET /pymes/:id/conversaciones` y `GET /ong/conversaciones`.
+    - Quien no participa recibe 404.
+    - El texto va de 1 a 1.000 caracteres y no admite enlaces.
+    - El límite es de 60 mensajes por cliente y hora.
+  - **Migración 013**: tablas `conversaciones` y `mensajes_chat` con RLS. Las consultas que ya existían (`contactos_pymes`) pasan al chat con su pregunta y su respuesta. Las rutas antiguas de consultas siguen en el API, pero la interfaz ya no las usa.
+  - **Interfaz**:
+    - El perfil del negocio (Explorar y directorio), el perfil público de la ONG y la ficha de adopción muestran el chat con esa entidad. Sin sesión, el perfil invita a crear una cuenta.
+    - Nueva vista «Mensajes» para el tutor y la ONG. En el negocio y el clínico, «Consultas» pasa a llamarse «Mensajes».
+    - La bandeja muestra la lista de conversaciones y la conversación abierta. En el teléfono, la conversación ocupa la pantalla y tiene un botón para volver.
+    - Las conversaciones se actualizan cada 8 segundos y la lista cada 15.
+    - El menú y el botón ☰ muestran cuántos mensajes hay sin leer.
+    - `#mensajes` abre la bandeja del rol.
+  - **Privacidad**: la descarga de datos incluye los mensajes del tutor, y la supresión de la cuenta borra sus conversaciones.
+  - **Demo poblada**: las consultas de `demo-poblar.mjs` pasan a chats, y se agregan 3 chats con ONG. El seed del mock trae 2 chats de Ana.
+- Motivo: el usuario notó que el tutor no veía la respuesta del negocio a su consulta. Pidió que se abriera un chat con la veterinaria o la Pyme, y lo mismo para las ONG, antes de presentar.
+- Pendiente: aplicar la migración 013 en la base real antes de fusionar, con `node --env-file=.env.production.local backend/db/migrate.mjs`.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto y `git diff --check` correcto.
+  - `npm test`: 61 de 61. La paridad suma los pasos del chat con negocio y ONG en ambos backends: validación (vacío, sin entidad, con enlace), ficha pública 422, negocio inexistente 404, cuenta sin rol de tutor 403, conversación reutilizada, jefe de local con el permiso, clínico de otra Pyme 404, ONG no verificada 404, segunda ONG sin acceso, mensajes sin leer y lectura.
+  - Revisión con Chromium sobre la build de Pages (mock): el tutor escribe desde el perfil de Huellitas Osorno; el negocio ve «1 sin leer» en el menú y responde; el tutor recibe la respuesta en Mensajes; la ONG responde la pregunta sobre Canela, y el tutor la ve en el perfil de la ONG y en la ficha de adopción. También se revisó el perfil sin sesión. Se hizo a 1366 px en claro y oscuro y a 390 px en oscuro, sin errores de JavaScript ni desbordamiento horizontal.
+  - Durante la revisión se corrigieron dos fallas: el texto de las burbujas propias no se leía, y en el teléfono la caja de texto quedaba bajo el borde de la pantalla.

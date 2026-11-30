@@ -10,6 +10,7 @@ import { emergencyContactSchema, medicalEntrySchema, petDetailsSchema, petHealth
 import { AdoptionCatalog } from '../ong/adoption'
 import { CommunityView, type Tipo } from '../community/community'
 import { DirectoryView, type DirectorioInicial } from '../directory/directory'
+import { BandejaChat } from '../chat/chat'
 import { AdoptionShowcase, CommunityPulse, NearbyServices, QuickRoutes, TutorJourney, enComuna, useTutorHome, type Paso, type Ruta } from './tutor-home'
 import { BannerStrip } from '../promotions/promotions'
 import { useModalFocus } from '../../shared/accessibility'
@@ -80,6 +81,8 @@ export function TutorArea({ active, setActive, name }: { active: string; setActi
   const para = destino?.vista === active ? destino : null
   if (active === 'adoption') return <AdoptionCatalog initialAnimal={para?.vista === 'adoption' ? para.animal : null} />
   if (active === 'directory') return <DirectoryView initialPyme={openPyme} onOpened={consumed} initialFilters={para?.vista === 'directory' ? para.dir : null} />
+  if (active === 'messages') return <BandejaChat fuente="/conversaciones" lado="tutor" eyebrow="TUS CONVERSACIONES" titulo="Mensajes" descripcion="Tus chats con negocios y organizaciones. Escríbeles desde su perfil en el directorio o en Adopciones."
+    vacio={{ titulo: 'Aún no tienes conversaciones', texto: 'Abre un negocio en el directorio o una organización en Adopciones y escríbele: su respuesta aparecerá aquí.', accion: 'Ir al directorio', onAccion: () => setActive('directory') }} />
   if (active === 'community') return <CommunityView initialType={para?.vista === 'community' ? para.tipo : null} onAdoption={() => setActive('adoption')} onPyme={openBusiness} />
   if (!pets) return <section className="page">{error ? <ErrorState message={error} onRetry={() => void load()} /> : <LoadingState label="Cargando mascotas" />}</section>
   const selected = pets.find(p => p.id === selectedId) || pets[0] || null

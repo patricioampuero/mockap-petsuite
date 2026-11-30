@@ -5,8 +5,8 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { Photo, fotoNegocio } from '../../shared/media'
 import { api, clp, errorText, fechaCorta, type ItemCatalogo, type PymePerfil, type PymeResumen, type Comuna, type SucursalPublica } from '../../shared/api'
-import { businessContactSchema } from '../../shared/validators'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/feedback'
+import { ChatConEntidad } from '../chat/chat'
 import { FICHA_PUBLICA } from '../../shared/fichas'
 import { useModalFocus } from '../../shared/accessibility'
 import { directionsUrl, isOpenNow, statusForBusiness, statusForSchedule } from './directory-hours'
@@ -17,7 +17,6 @@ export const diaLabel: Record<string, string> = { 'lun-vie': 'Lunes a viernes', 
 
 // Visitas, clics y vistas de ítems para las métricas del negocio. No requiere sesión.
 export const trackEvento = (id: string, tipo: 'vista_item' | 'clic_contacto' | 'clic_whatsapp', item_id?: string) => { api(`/pymes/${id}/eventos`, { method: 'POST', body: { tipo, ...(item_id ? { item_id } : {}) } }).catch(() => undefined) }
-type SentContact = { id: string; negocio: string; mensaje: string; respuesta: string | null; estado: 'nuevo' | 'leido' | 'respondido'; creado_en: string }
 
 // Mapa Leaflet + OpenStreetMap (informe 2.1, decisión 6). Si las teselas no cargan, la lista sigue funcionando.
 function PlacesMap({ places, onSelect }: { places: PymeResumen[]; onSelect: (p: PymeResumen) => void }) {
@@ -67,10 +66,6 @@ export function DirectoryView({ initialPyme, onOpened, initialFilters }: { initi
   const [now, setNow] = useState(() => new Date())
   const [selected, setSelected] = useState<PymeResumen | null>(null)
   const [error, setError] = useState('')
-  const [showContacts, setShowContacts] = useState(false)
-  const [sentContacts, setSentContacts] = useState<SentContact[] | null>(null)
-  const [contactError, setContactError] = useState('')
-  const loadContacts = () => api<SentContact[]>('/mis-contactos-pyme').then(rows => { setSentContacts(rows); setContactError('') }).catch(e => setContactError(errorText(e)))
 
   useEffect(() => { api<Comuna[]>('/comunas').then(setComunas).catch(() => undefined) }, [])
   useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 60_000); return () => window.clearInterval(timer) }, [])
@@ -88,8 +83,7 @@ export function DirectoryView({ initialPyme, onOpened, initialFilters }: { initi
   const shown = buscar(places || [], { q: query, comuna: '', rubro: '', ofertas: soloOfertas }).filter(p => !soloAbiertos || isOpenNow(p, now))
   return <section className="page directory-page"><div className="directory-hero"><div><p className="eyebrow">DIRECTORIO PET-CARE</p><h1>Encuentra servicios para tu mascota</h1><p>Veterinarias, tiendas y peluquerías de tu comuna y todas sus sucursales, con catálogo, cupones de ONG y contacto directo.</p></div></div>
     <BannerStrip ubicacion="directorio" onPyme={setAbrir} />
-    <div className="directory-contact-bar"><span>¿Ya escribiste a un negocio? Consulta aquí sus respuestas.</span><button className="secondary" onClick={() => { setShowContacts(!showContacts); if (!showContacts) void loadContacts() }}><MessageCircle size={16} /> {showContacts ? 'Ocultar consultas' : 'Mis consultas'}</button></div>
-    {showContacts && <section className="directory-my-contacts"><div className="pet-section-head"><div><p className="eyebrow">CONVERSACIONES</p><h2>Mis consultas</h2></div><button className="text-button" onClick={() => void loadContacts()}>Actualizar</button></div>{contactError && <p className="form-error" role="alert">{contactError}</p>}{sentContacts?.map(row => <article key={row.id} className="directory-contact-item"><div><strong>{row.negocio}</strong><small>{new Date(row.creado_en).toLocaleString('es-CL')} · {row.estado === 'respondido' ? 'Respondida' : row.estado === 'leido' ? 'Leída' : 'Enviada'}</small></div><p>{row.mensaje}</p>{row.respuesta && <div className="business-contact-answer"><strong>Respuesta del negocio</strong><p>{row.respuesta}</p></div>}</article>)}{sentContacts?.length === 0 && <div className="empty-results">Todavía no tienes consultas a negocios.</div>}</section>}
+    <div className="directory-contact-bar"><span>¿Ya escribiste a un negocio? Sus respuestas llegan a tus mensajes.</span><a className="secondary" href="#mensajes"><MessageCircle size={16} aria-hidden="true" /> Mis mensajes</a></div>
     <div className="directory-toolbar"><label className="search-field"><Search size={17} aria-hidden="true" /><span className="sr-only">Buscar negocio</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Busca por nombre, servicio, sucursal o cupón" /></label><select aria-label="Comuna" value={comuna} onChange={e => setComuna(e.target.value)}><option value="">Todas las comunas</option>{comunas.map(c => <option key={c.id} value={c.nombre}>{c.nombre}</option>)}</select></div>
     <div className="category-tabs">{rubros.map(([value, label]) => <button key={label} className={rubro === value ? 'category-tab active' : 'category-tab'} onClick={() => setRubro(value)}>{label}</button>)}<button className={soloOfertas ? 'category-tab active' : 'category-tab'} aria-pressed={soloOfertas} onClick={() => setSoloOfertas(!soloOfertas)}><Tag size={14} /> Con ofertas o cupones</button><button className={soloAbiertos ? 'category-tab active' : 'category-tab'} aria-pressed={soloAbiertos} onClick={() => setSoloAbiertos(!soloAbiertos)}><Clock3 size={14} /> Abierto ahora</button></div>
     {error && !places && <ErrorState message={error} onRetry={load} />}
@@ -98,7 +92,7 @@ export function DirectoryView({ initialPyme, onOpened, initialFilters }: { initi
       {shown.map(p => { const status = statusForBusiness(p, now); return <button key={p.id} className={`business-card store-card${p.sin_reclamar ? ' is-unclaimed' : ''}`} onClick={() => setSelected(p)}><Photo src={fotoNegocio(p)} nombre={p.nombre_comercial} className="business-logo business-thumb" /><div className="business-info"><div className="business-card-top"><strong>{p.nombre_comercial}</strong>{p.sin_reclamar && <span className="chip explore-unclaimed" title={FICHA_PUBLICA.detalle}>{FICHA_PUBLICA.etiqueta}</span>}{!!p.destacado && <span className="chip chip-featured"><Crown size={12} /> Patrocinado</span>}{!!p.ofertas && <span className="chip chip-warn"><Tag size={12} /> {p.ofertas === 1 ? '1 oferta' : `${p.ofertas} ofertas`}</span>}{!!p.cupones?.length && <span className="chip chip-info">Cupón ONG</span>}</div><span>{rubroLabel[p.rubro] || p.rubro} · {p.comuna}{p.sucursales?.length ? ` · +${p.sucursales.length} ${p.sucursales.length === 1 ? 'sucursal' : 'sucursales'}` : ''}</span><small>{p.descripcion}</small><div className="business-meta">{p.direccion}</div><span className={`business-open-status${status.open ? ' is-open' : status.known ? ' is-closed' : ''}`}><Clock3 size={14} /> {status.text}</span></div><ChevronRight className="chevron" size={18} /></button> })}
       {places && shown.length === 0 && <EmptyState title={places.length ? 'Sin resultados' : 'Aún no hay negocios'} description={places.length ? 'Prueba otra búsqueda o quita los filtros.' : 'Vuelve más tarde para explorar negocios verificados.'} action={places.length ? 'Quitar filtros' : 'Actualizar'} onAction={() => { if (places.length) { setQuery(''); setComuna(''); setRubro(''); setSoloOfertas(false); setSoloAbiertos(false) } else load() }} />}</div>
       <div className="map-card"><div className="map-header"><strong>Mapa</strong><span>{shown.length} en el mapa</span></div><PlacesMap places={shown} onSelect={setSelected} /></div></div>
-     {(selected || abrir) && <PymeModal id={selected?.id ?? abrir!} now={now} onClose={() => { setSelected(null); setAbrir(null) }} onContactSent={() => { if (showContacts) void loadContacts() }} />}
+     {(selected || abrir) && <PymeModal id={selected?.id ?? abrir!} now={now} onClose={() => { setSelected(null); setAbrir(null) }} />}
   </section>
 }
 
@@ -113,31 +107,7 @@ export function BranchList({ sucursales, now }: { sucursales: SucursalPublica[];
   return <div className="branch-list">{sucursales.map(s => { const branchStatus = statusForSchedule(s.horario, now); const branchDirections = directionsUrl(s.latitud, s.longitud); const branchHours = Object.entries(s.horario || {}).filter(([, hours]) => hours?.trim()).map(([d, h]) => `${diaLabel[d] || d} ${h}`).join(', '); return <div key={s.id} className="branch-row"><Building2 size={18} aria-hidden="true" /><div><strong>{s.nombre}</strong><small>{s.direccion ? `${s.direccion} · ` : ''}{s.comuna}{branchHours ? ` · ${branchHours}` : ''}</small><small className={`branch-open-status${branchStatus.open ? ' is-open' : branchStatus.known ? ' is-closed' : ''}`}><Clock3 size={14} /> {branchStatus.text}</small>{s.descripcion && <small>{s.descripcion}</small>}{!!s.servicios.length && <div className="chip-row">{s.servicios.map(x => <span key={x} className="chip">{x}</span>)}</div>}<div className="branch-actions">{branchDirections && <a className="secondary text-button" href={branchDirections} target="_blank" rel="noopener noreferrer"><Navigation size={15} /> Cómo llegar</a>}{s.telefono && <a className="text-button" href={`tel:${s.telefono}`}>Llamar</a>}</div></div></div> })}</div>
 }
 
-/** Consulta a un negocio desde PetSuite (requiere sesión). La respuesta se lee en «Mis consultas». */
-export function BusinessContactForm({ id, nombre, onSent }: { id: string; nombre: string; onSent?: () => void }) {
-  const [message, setMessage] = useState('')
-  const [contact, setContact] = useState('')
-  const [contactError, setContactError] = useState('')
-  const [contactErrorField, setContactErrorField] = useState('')
-  const [sent, setSent] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const submitContact = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const parsed = businessContactSchema.safeParse({ mensaje: message, contacto: contact })
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0]
-      const field = String(issue?.path[0] || '')
-      setContactError(issue?.message || 'Revisa tu consulta'); setContactErrorField(field)
-      requestAnimationFrame(() => document.getElementById(`directory-contact-${field}`)?.focus())
-      return
-    }
-    setBusy(true); setContactError(''); setContactErrorField('')
-    try { await api(`/pymes/${id}/contactos`, { method: 'POST', body: parsed.data }); setSent(true); setMessage(''); onSent?.() } catch (e) { setContactError(errorText(e)) } finally { setBusy(false) }
-  }
-  return <section className="directory-contact-form"><p className="eyebrow">CONTACTO EN PETSUITE</p><h3>Escribe a {nombre}</h3><p className="muted">Tu consulta llegará a su bandeja. Podrás leer su respuesta en «Mis consultas».</p><p className="sr-only" role="status" aria-live="polite">{sent ? 'Consulta enviada. Revisa Mis consultas para ver la respuesta.' : ''}</p>{sent && <p className="business-saved"><MessageCircle size={17} /> Consulta enviada. Revisa «Mis consultas» para ver la respuesta.</p>}<form onSubmit={submitContact} noValidate><label>Mensaje<textarea id="directory-contact-mensaje" maxLength={500} rows={4} value={message} aria-invalid={contactErrorField === 'mensaje'} aria-describedby={contactErrorField === 'mensaje' ? 'directory-contact-error' : undefined} onChange={e => { setMessage(e.target.value); setContactError(''); setContactErrorField(''); setSent(false) }} placeholder="Cuéntale qué necesitas..." /></label><label>Dato de contacto (opcional)<input id="directory-contact-contacto" maxLength={120} value={contact} aria-invalid={contactErrorField === 'contacto'} aria-describedby={contactErrorField === 'contacto' ? 'directory-contact-error' : undefined} onChange={e => { setContact(e.target.value); if (contactErrorField === 'contacto') { setContactError(''); setContactErrorField('') } }} placeholder="Correo o teléfono si quieres compartirlo" /></label>{contactError && <p className="form-error" id={contactErrorField ? 'directory-contact-error' : undefined} role={contactErrorField ? undefined : 'alert'}>{contactError}</p>}<button className="primary" disabled={busy}>{busy ? 'Enviando...' : 'Enviar consulta'}</button></form></section>
-}
-
-function PymeModal({ id, now, onClose, onContactSent }: { id: string; now: Date; onClose: () => void; onContactSent: () => void }) {
+function PymeModal({ id, now, onClose }: { id: string; now: Date; onClose: () => void }) {
   useModalFocus(onClose, ':scope')
   const [pyme, setPyme] = useState<PymePerfil | null>(null)
   const [error, setError] = useState('')
@@ -159,6 +129,6 @@ function PymeModal({ id, now, onClose, onContactSent }: { id: string; now: Date;
         <BusinessCatalog items={pyme.catalogo} onView={itemId => track('vista_item', itemId)} /></>}
     <div className="qr-actions">{pyme.telefono && <a className="secondary" href={`tel:${pyme.telefono}`} onClick={() => track('clic_contacto')}><Phone size={16} /> Llamar</a>}{wa && <a className="primary" href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" onClick={() => track('clic_whatsapp')}><MessageCircle size={16} /> WhatsApp</a>}</div>
     {!pyme.telefono && !wa && <p className="muted">Este negocio no publicó un medio de contacto.</p>}
-    {pyme.sin_reclamar ? <p className="muted">{FICHA_PUBLICA.sinConsultas}</p> : <BusinessContactForm id={id} nombre={pyme.nombre_comercial} onSent={onContactSent} />}
+    {pyme.sin_reclamar ? <p className="muted">{FICHA_PUBLICA.sinConsultas}</p> : <ChatConEntidad tipo="pyme" entidadId={id} nombre={pyme.nombre_comercial} />}
      <button className="secondary full" onClick={onClose}>Seguir explorando</button></div></article></div>
 }

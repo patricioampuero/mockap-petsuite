@@ -7,6 +7,7 @@ import { db, now, uid, dayOffset, VERSION_PRIVACIDAD, type Animal, type Banner, 
 import { DIAS_DERIVAR_COBRANZA, ONG_CUPOS, planPorId, type Limites, type Plan } from '../modules/plans/plans'
 import { ROLES_EQUIPO, type ModuloPyme, type Rol } from '../shared/permissions'
 import { derivarCobranza } from './orcob'
+import { borrarConversacionesDe, mensajesDelTutor } from './chat'
 import { fotoSubidaSchema } from '../shared/validators'
 import { ENLACE_INVALIDO, VIGENCIA_HORAS, correoCuentaCreada, correoEquipo, enlaceCuenta, type TipoToken } from '../shared/cuentas'
 
@@ -551,6 +552,7 @@ export function registerSuiteRoutes(ctx: Ctx) {
       publicaciones: db.publicaciones.filter(p => p.autor_id === u.id).map(p => ({ tipo: p.tipo, texto: p.texto, creado_en: p.creado_en, estado: p.estado })),
       comentarios: db.comentarios.filter(c => c.autor_id === u.id).map(c => ({ texto: c.texto, creado_en: c.creado_en, estado: c.estado })),
       consultas_a_negocios: db.contactos_pymes.filter(c => c.remitente_id === u.id).map(c => ({ negocio: db.pymes.find(p => p.id === c.pyme_id)?.nombre_comercial, mensaje: c.mensaje, respuesta: c.respuesta, creado_en: c.creado_en })),
+      mensajes_chat: mensajesDelTutor(u.id),
       correos_recibidos: db.correos.filter(c => c.para === u.correo).map(c => ({ asunto: c.asunto, enviado_en: c.enviado_en })),
       solicitudes_privacidad: privacidadDe(u).solicitudes,
     }
@@ -602,6 +604,8 @@ export function registerSuiteRoutes(ctx: Ctx) {
     for (const p of db.publicaciones) if (p.autor_id === u.id) p.estado = 'eliminada'
     for (const c of db.comentarios) if (c.autor_id === u.id) c.estado = 'eliminado'
     for (const c of db.contactos_pymes) if (c.remitente_id === u.id) Object.assign(c, { remitente_nombre: 'Usuario eliminado', remitente_contacto: null })
+    // Sus conversaciones con negocios y ONG se borran con sus mensajes.
+    borrarConversacionesDe(u.id)
     for (const [token, id] of Object.entries(db.sesiones)) if (id === u.id) delete db.sesiones[token]
     Object.assign(u, { nombre_visible: 'Usuario eliminado', correo: `eliminado-${u.id.slice(0, 8)}@petsuite.invalid`, clave: uid(), estado: 'eliminado', consentimientos: [], suspension: null })
   }

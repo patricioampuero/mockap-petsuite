@@ -20,6 +20,7 @@ import { documentosFaltantes } from '../shared/documentos'
 import { DIAS_EVENTOS_CAMPANAS, kpisNegocio, kpisPlataforma } from '../shared/kpis'
 import { ordenAdopciones, PRIORIDAD_SOLO_DISPONIBLES } from '../shared/prioridad'
 import { aprobarDocumentos, documentosDe, registerDocumentosRoutes } from './documentos'
+import { registerChatRoutes } from './chat'
 
 z.config(z.locales.es())
 
@@ -1507,6 +1508,7 @@ on('PATCH', '/admin/ong/:id/verificacion', req => {
 
 registerSuiteRoutes({ on, auth, parse, fail, miPyme, planDe, estadoPlan, exigirCupo, permisosEnPyme, comunaNombre, nombreUsuario, cuponesDe, visible, sinEnlaces, fecha })
 registerDocumentosRoutes({ on, auth, parse, fail, miPyme })
+registerChatRoutes({ on, auth, parse, fail, miPyme, miOng, permisosEnPyme })
 
 // ---------- Enrutador ----------
 function match(pattern: string, path: string): Record<string, string> | null {
@@ -1558,7 +1560,8 @@ export async function handle(method: string, fullPath: string, body: unknown, se
     }
     if (limite && sumaEvento(limite, 200)) registrarEvento(limite)
     if (limite?.limpiarAlExito) db.limites = db.limites.filter(e => e.clave !== limite.limpiarAlExito)
-    if (method !== 'GET' || /^\/(qr|pymes|adopciones)\/[^/]+$/.test(path) || path === '/banners') save()
+    // Algunas lecturas también guardan: visitas a perfiles, impresiones y abrir una conversación (la marca como leída).
+    if (method !== 'GET' || /^\/(qr|pymes|adopciones|conversaciones)\/[^/]+$/.test(path) || path === '/banners') save()
     return result === undefined ? undefined : structuredClone(result)
   }
   return fail(404, 'No encontrado')

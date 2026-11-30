@@ -4,6 +4,7 @@ import { VERSION_PRIVACIDAD } from '../../src/shared/legal'
 import { auth, cerrarSesiones, cifrarClave, enviarCorreo, type Usuario } from './auth'
 import { dayOffset, fail, idDe, now, on, parse, uid, una } from './core'
 import type { Sql } from './db'
+import { mensajesDelTutor } from './chat'
 
 // Estado vigente de cada consentimiento: su fila más reciente, en el orden en que se otorgó por primera vez.
 const consentimientosDe = (sql: Sql, usuarioId: string) => sql(`select tipo, otorgado, version, fecha from (
@@ -35,6 +36,7 @@ on('GET', '/privacidad/mis-datos', async req => {
     publicaciones: await req.sql('select tipo, texto, creado_en, estado from publicaciones where autor_id = $1 order by creado_en', [u.id]),
     comentarios: await req.sql('select texto, creado_en, estado from comentarios where autor_id = $1 order by creado_en', [u.id]),
     consultas_a_negocios: await req.sql('select p.nombre_comercial as negocio, c.mensaje, c.respuesta, c.creado_en from contactos_pymes c join pymes p on p.id = c.pyme_id where c.remitente_id = $1 order by c.creado_en', [u.id]),
+    mensajes_chat: await mensajesDelTutor(req.sql, u.id),
     correos_recibidos: await req.sql('select asunto, enviado_en from correos where para = $1 order by enviado_en', [u.correo]),
     solicitudes_privacidad: privacidad.solicitudes,
   }
@@ -76,6 +78,8 @@ async function anonimizar(sql: Sql, u: { id: string }) {
   await sql("update publicaciones set estado = 'eliminada' where autor_id = $1", [u.id])
   await sql("update comentarios set estado = 'eliminado' where autor_id = $1", [u.id])
   await sql("update contactos_pymes set remitente_nombre = 'Usuario eliminado', remitente_contacto = null where remitente_id = $1", [u.id])
+  // Sus conversaciones con negocios y ONG se borran con sus mensajes.
+  await sql('delete from conversaciones where tutor_id = $1', [u.id])
   await cerrarSesiones(sql, u.id)
   await sql('delete from consentimientos where usuario_id = $1', [u.id])
   await sql('update suspensiones set levantada_en = $2 where usuario_id = $1 and levantada_en is null', [u.id, now()])
