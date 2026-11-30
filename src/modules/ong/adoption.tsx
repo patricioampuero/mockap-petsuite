@@ -12,7 +12,7 @@ import { Metric } from '../../shared/metric'
 import { ProfileCover } from '../../shared/profile-cover'
 import { FotoEditable, FotoOpcional } from '../../shared/foto-editable'
 import type { FotoSubida } from '../../shared/fotos'
-import { BandejaChat, ChatConEntidad } from '../chat/chat'
+import { BandejaChat, TarjetaChat } from '../chat/chat'
 
 type AnimalResumen = { id: string; nombre: string; especie: string; raza: string | null; edad_estimada: string | null; estado_salud: string | null; foto_url: string | null; ong: string; comuna: string; prioritario?: boolean }
 type OrgResumen = { id: string; nombre: string; tipo: string; comuna: string; mision: string | null; animales: number; cupones: number }
@@ -79,7 +79,7 @@ function AnimalModal({ id, onClose }: { id: string; onClose: () => void }) {
     <div className="health-facts"><div><span>Estado de salud</span><strong>{animal.estado_salud || 'Consultar a la organización'}</strong></div><div><span>Vacunas registradas</span><strong>{animal.vacunas?.length ? animal.vacunas.map(v => v.nombre).join(', ') : 'Sin registro'}</strong></div></div>
     <div className="section-heading"><h3>Organización</h3></div><p><strong>{animal.ong}</strong> · {tipoOng[animal.ong_tipo] || animal.ong_tipo}</p>{animal.ong_descripcion && <p className="muted">{animal.ong_descripcion}</p>}<p><a className="text-button" href={`#ong/${animal.ong_id}`}>Ver perfil, necesidades y cómo donar</a></p>
     {/* Con cuenta de tutor se puede preguntar antes de postular; la solicitud de adopción sigue abajo. */}
-    {getSession()?.rol === 'tutor' && <ChatConEntidad tipo="ong" entidadId={animal.ong_id} nombre={animal.ong} />}
+    {getSession()?.rol === 'tutor' && <TarjetaChat tipo="ong" entidadId={animal.ong_id} nombre={animal.ong} antesDeAbrir={onClose} />}
     {sent ? <div className="alert-card"><div className="alert-icon"><Check size={22} /></div><div><strong>Solicitud enviada</strong><p>La organización revisará tu mensaje y coordinará la entrega contigo por el medio que compartiste. Tus datos no se muestran públicamente.</p></div></div>
       : <form onSubmit={submit} noValidate><div className="section-heading"><h3>Quiero adoptar a {animal.nombre}</h3></div>
         <p className="muted">Tu mensaje llega solo a la organización. El nombre y el contacto son opcionales; sin un medio de contacto la organización no podrá responderte.</p>

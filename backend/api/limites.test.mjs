@@ -63,7 +63,7 @@ test('el aviso del QR llega al tutor por Resend, la bandeja no guarda los datos 
     await conDemo(async (handle, client) => {
       const { rows: [luna] } = await client.query("select md.token, u.correo from medallas md join mascotas m on m.id = md.mascota_id join usuarios u on u.id = m.tutor_id where m.nombre = 'Luna' and md.estado = 'activa'")
       const mensaje = { mensaje: 'Encontré a Luna cerca de la plaza.', nombre: 'Vecina', contacto: '+56911112222', latitud: -40.5741, longitud: -73.1349 }
-      assert.deepEqual(await handle('POST', `/qr/${luna.token}/mensajes`, mensaje, null), { ok: true })
+      assert.match((await handle('POST', `/qr/${luna.token}/mensajes`, mensaje, null)).chat, /^[0-9a-f]{32}$/, 'el aviso abre un chat con enlace privado')
 
       assert.equal(enviados.length, 1)
       assert.deepEqual(enviados[0].to, [luna.correo])
@@ -75,7 +75,7 @@ test('el aviso del QR llega al tutor por Resend, la bandeja no guarda los datos 
       assert.ok(copia.cuerpo.includes('[mensaje enviado solo al tutor]'))
 
       estado = 500
-      assert.deepEqual(await handle('POST', `/qr/${luna.token}/mensajes`, { mensaje: 'Sigue en la plaza, junto a la pileta.' }, null), { ok: true })
+      assert.equal((await handle('POST', `/qr/${luna.token}/mensajes`, { mensaje: 'Sigue en la plaza, junto a la pileta.' }, null)).ok, true)
       const { rows: [{ n }] } = await client.query('select count(*)::int as n from mensajes_qr')
       assert.ok(n >= 2, 'si el correo falla, el mensaje igual queda para el tutor')
     })
@@ -97,7 +97,7 @@ test('si se publica antes de aplicar la migración 006, el ingreso y los mensaje
       assert.equal(await status(handle('POST', '/auth/login', { correo: 'tutor@petsuite.cl', clave: 'incorrecta' }, null)), 401)
       assert.ok((await handle('POST', '/auth/login', { correo: 'tutor@petsuite.cl', clave: 'petsuite123' }, null)).token)
       const { rows: [luna] } = await client.query("select md.token from medallas md join mascotas m on m.id = md.mascota_id where m.nombre = 'Luna' and md.estado = 'activa'")
-      assert.deepEqual(await handle('POST', `/qr/${luna.token}/mensajes`, { mensaje: 'La encontré en la plaza de armas.' }, null), { ok: true })
+      assert.equal((await handle('POST', `/qr/${luna.token}/mensajes`, { mensaje: 'La encontré en la plaza de armas.' }, null)).ok, true)
       const { rows } = await client.query("select 1 from mensajes_qr where mensaje = 'La encontré en la plaza de armas.'")
       assert.equal(rows.length, 1, 'el mensaje queda guardado aunque el aviso no se pueda registrar')
     })

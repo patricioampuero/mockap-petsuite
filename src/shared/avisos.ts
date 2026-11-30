@@ -21,7 +21,7 @@ export function correoAvisoQr(tutor: string, mascota: string, m: MensajeQr, base
   return {
     asunto: `Mensaje sobre ${mascota}: alguien escaneó su medalla`,
     cuerpo: `Hola, ${tutor}:\n\nAlguien escaneó la medalla QR de ${mascota} y te dejó este mensaje:\n\n${detalles}\n\n`
-      + `Esa persona no vio tus datos. Puedes revisar y marcar el aviso en la ficha de ${mascota}, en PetSuite: ${base}\n\nEquipo PetSuite`,
+      + `Esa persona no vio tus datos. Puedes responderle por chat en PetSuite, en Mensajes, sin compartir tu teléfono ni tu correo: ${base}\n\nEquipo PetSuite`,
     detalles,
   }
 }

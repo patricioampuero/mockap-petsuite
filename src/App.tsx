@@ -18,7 +18,8 @@ import { MyInbox, PrivacyCenter } from './modules/privacy/privacy'
 import { AccountSettings } from './modules/auth/account-settings'
 import { resetDemo } from './mock/db'
 import { rolLabel, type Modulo } from './shared/permissions'
-import { useSinLeer, vistaMensajes } from './modules/chat/chat'
+import { cerrarChats, useSinLeer, vistaMensajes } from './modules/chat/chat'
+import { PaginaHallazgo } from './modules/chat/hallazgo'
 
 // [etiqueta, vista, módulo requerido]. Sin módulo, la vista es parte fija del rol.
 type MenuItem = readonly [string, string, Modulo?]
@@ -177,6 +178,7 @@ function App() {
 
   if (hash.startsWith('#qr/')) return <EmergencyView token={hash.slice(4)} />
   if (hash.startsWith('#emergency/')) return <EmergencyView token={null} />
+  if (hash.startsWith('#hallazgo/')) return <PaginaHallazgo secreto={hash.slice(10)} />
   if (hash.startsWith('#adopciones')) return <AdoptionCatalog standalone />
   if (hash.startsWith('#ong/')) return <PublicOngProfile id={hash.slice(5)} />
   if (hash.startsWith('#planes')) return <PublicPlans />
@@ -186,7 +188,7 @@ function App() {
   // Cambia la dirección sin dejar en el historial el enlace anterior (por ejemplo, un token de un solo uso).
   const goTo = (next: string) => { window.history.replaceState(null, '', window.location.pathname + window.location.search + next); setHash(next) }
   const enter = (session: Session) => { goTo(''); setUser(session); setActive(firstView[session.rol]) }
-  const logout = () => { setSession(null); setUser(null); setMenuAbierto(false) }
+  const logout = () => { setSession(null); setUser(null); setMenuAbierto(false); cerrarChats() }
   const leaveLink = () => goTo('#ingresar')
   if (hash.startsWith('#verificar/')) return <VerifyEmail token={hash.slice(11)} onLogin={enter} onExit={leaveLink} />
   // Una contraseña nueva cierra las sesiones en el servidor: también se cierra la de este navegador.

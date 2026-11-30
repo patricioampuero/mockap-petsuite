@@ -20,7 +20,7 @@ import { documentosFaltantes } from '../shared/documentos'
 import { DIAS_EVENTOS_CAMPANAS, kpisNegocio, kpisPlataforma } from '../shared/kpis'
 import { ordenAdopciones, PRIORIDAD_SOLO_DISPONIBLES } from '../shared/prioridad'
 import { aprobarDocumentos, documentosDe, registerDocumentosRoutes } from './documentos'
-import { registerChatRoutes } from './chat'
+import { abrirChatHallazgo, registerChatRoutes } from './chat'
 
 z.config(z.locales.es())
 
@@ -593,13 +593,15 @@ on('POST', '/qr/:token/mensajes', req => {
     longitud: z.number().min(-180).max(180).optional(),
   }), req.body)
   db.mensajes.push({ id: uid(), medalla_id: md.id, remitente_nombre: d.nombre || null, remitente_contacto: d.contacto || null, mensaje: d.mensaje, latitud: d.latitud != null ? String(d.latitud) : null, longitud: d.longitud != null ? String(d.longitud) : null, estado: 'nuevo', enviado_en: now() })
+  // El aviso abre un chat con el tutor; quien escribió vuelve a él con el enlace privado que recibe aquí.
+  const chat = abrirChatHallazgo({ mascotaId: m.id, tutorId: m.tutor_id, texto: d.mensaje, nombre: d.nombre, contacto: d.contacto })
   // Aviso al tutor por correo (en la demo, a la bandeja simulada).
   const tutor = db.usuarios.find(u => u.id === m.tutor_id && u.estado === 'activo')
   if (tutor) {
     const c = correoAvisoQr(tutor.nombre_visible, m.nombre, d, baseApp())
     enviarCorreo(tutor.correo, c.asunto, c.cuerpo, 'aviso_qr', c.detalles)
   }
-  return { ok: true }
+  return { ok: true, chat }
 })
 
 // Directorio y Pymes
@@ -1561,7 +1563,7 @@ export async function handle(method: string, fullPath: string, body: unknown, se
     if (limite && sumaEvento(limite, 200)) registrarEvento(limite)
     if (limite?.limpiarAlExito) db.limites = db.limites.filter(e => e.clave !== limite.limpiarAlExito)
     // Algunas lecturas también guardan: visitas a perfiles, impresiones y abrir una conversación (la marca como leída).
-    if (method !== 'GET' || /^\/(qr|pymes|adopciones|conversaciones)\/[^/]+$/.test(path) || path === '/banners') save()
+    if (method !== 'GET' || /^\/(qr|qr-chat|pymes|adopciones|conversaciones)\/[^/]+$/.test(path) || path === '/banners') save()
     return result === undefined ? undefined : structuredClone(result)
   }
   return fail(404, 'No encontrado')

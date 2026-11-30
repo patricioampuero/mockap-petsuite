@@ -1,6 +1,7 @@
 // Carga en PostgreSQL los datos de demostración del mock (seed de src/mock/db.ts), con las claves cifradas con bcrypt.
 // Uso: npm run db:seed (base vacía) o npm run db:seed -- --reset (borra todos los datos y vuelve a cargar la demo).
 // La demo sale del mismo seed que usa el navegador, así ambos modos muestran las mismas cuentas y datos.
+import { createHash } from 'node:crypto'
 import { registerHooks } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import bcrypt from 'bcryptjs'
@@ -72,6 +73,8 @@ export async function filas(db) {
     ['documentos_pyme', (db.documentos ?? []).map(d => ({ ...d, datos: d.datos ? Buffer.from(d.datos, 'base64') : Buffer.alloc(1) }))],
     ['conversaciones', db.conversaciones ?? []],
     ['mensajes_chat', db.mensajes_chat ?? []],
+    // El mock guarda el enlace de quien encontró la mascota tal cual; la base, su SHA-256.
+    ['secretos_chat', (db.secretos_chat ?? []).map(({ secreto, ...s }) => ({ ...s, secreto_hash: createHash('sha256').update(secreto).digest() }))],
   ]
 }
 

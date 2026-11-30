@@ -81,7 +81,14 @@ export type Correo = { id: string; para: string; asunto: string; cuerpo: string;
 export type EventoLimite = { clave: string; ocurrido_en: string }
 /** Foto subida por un usuario (datos en base64). En la demo, la foto de la mascota se guarda como data: URL. */
 /** Chat entre un tutor y un negocio o una ONG (src/shared/chat.ts). Cada lado guarda hasta cuándo leyó. */
-export type ConversacionRow = { id: string; tutor_id: string; pyme_id: string | null; ong_id: string | null; creado_en: string; actualizado_en: string; leido_tutor_en: string | null; leido_entidad_en: string | null }
+export type ConversacionRow = {
+  id: string; tutor_id: string; pyme_id: string | null; ong_id: string | null; creado_en: string; actualizado_en: string; leido_tutor_en: string | null; leido_entidad_en: string | null
+  /** Chat con quien encontró la mascota (sin cuenta): la mascota, los datos que dejó y los últimos avisos por correo. */
+  mascota_id?: string | null; hallador_nombre?: string | null; hallador_contacto?: string | null; hallador_correo?: string | null
+  cerrado_en?: string | null; aviso_hallador_en?: string | null; aviso_tutor_en?: string | null
+}
+/** Enlace privado de quien encontró la mascota. En la demo se guarda tal cual; el API guarda su SHA-256. */
+export type SecretoChatRow = { secreto: string; conversacion_id: string; creado_en: string }
 export type MensajeChatRow = { id: string; conversacion_id: string; de: 'tutor' | 'entidad'; autor_id: string | null; texto: string; creado_en: string }
 export type Imagen = { id: string; dueno_id: string; tipo: string; datos: string; bytes: number; creado_en: string }
 /** Documento de validación de un negocio (src/shared/documentos.ts). En la demo, los archivos grandes van sin datos. */
@@ -127,11 +134,12 @@ export type Db = {
   documentos: DocumentoPyme[]
   conversaciones: ConversacionRow[]
   mensajes_chat: MensajeChatRow[]
+  secretos_chat: SecretoChatRow[]
 }
 
-// v9: chat entre tutores, negocios y ONG. Los datos anteriores se descartan.
-export const STORAGE_KEY = 'petsuite-mock-db-v9'
-try { for (const old of ['petsuite-mock-db-v1', 'petsuite-mock-db-v2', 'petsuite-mock-db-v3', 'petsuite-mock-db-v4', 'petsuite-mock-db-v5', 'petsuite-mock-db-v6', 'petsuite-mock-db-v7', 'petsuite-mock-db-v8']) localStorage.removeItem(old) } catch { /* sin almacenamiento */ }
+// v10: chat con quien encuentra una mascota. Los datos anteriores se descartan.
+export const STORAGE_KEY = 'petsuite-mock-db-v10'
+try { for (const old of ['petsuite-mock-db-v1', 'petsuite-mock-db-v2', 'petsuite-mock-db-v3', 'petsuite-mock-db-v4', 'petsuite-mock-db-v5', 'petsuite-mock-db-v6', 'petsuite-mock-db-v7', 'petsuite-mock-db-v8', 'petsuite-mock-db-v9']) localStorage.removeItem(old) } catch { /* sin almacenamiento */ }
 export const CLAVE_DEMO = 'petsuite123'
 export { VERSION_PRIVACIDAD }
 
@@ -159,7 +167,7 @@ function seed(): Db {
     comunas: ['Osorno', 'Puerto Montt', 'Castro', 'Puerto Octay', 'Purranque', 'Puyehue', 'Río Negro', 'San Juan de la Costa', 'San Pablo', 'Calbuco', 'Cochamó', 'Fresia', 'Frutillar', 'Llanquihue', 'Los Muermos', 'Maullín', 'Puerto Varas', 'Ancud', 'Chonchi', 'Curaco de Vélez', 'Dalcahue', 'Puqueldón', 'Queilén', 'Quellón', 'Quemchi', 'Quinchao', 'Chaitén', 'Futaleufú', 'Hualaihué', 'Palena'].map((nombre, i) => ({ id: i + 1, nombre })),
     usuarios: [], sesiones: {}, mascotas: [], medallas: [], escaneos: [], mensajes: [], accesos: [], pymes: [], sucursales: [], miembros: [], catalogo: [], eventos: [], contactos_pymes: [],
     suscripciones: [], pagos: [], casos_cobranza: [], publicaciones: [], comentarios: [], reacciones: [], guardados: [], reportes: [], ongs: [], animales: [], solicitudes: [], eventos_adopcion: [],
-    banners: [], convenios: [], canjes: [], correos: [], solicitudes_privacidad: [], tokens_cuenta: [], limites: [], imagenes: [], documentos: [], conversaciones: [], mensajes_chat: [],
+    banners: [], convenios: [], canjes: [], correos: [], solicitudes_privacidad: [], tokens_cuenta: [], limites: [], imagenes: [], documentos: [], conversaciones: [], mensajes_chat: [], secretos_chat: [],
   }
   const user = (correo: string, rol: ApiRole, nombre: string, comuna: number) => {
     const creado = t()
@@ -307,6 +315,16 @@ function seed(): Db {
   }
   chat(shop, null, [['tutor', 'Hola, ¿tienen arnés talla M para un perro de 15 kilos?'], ['entidad', 'Hola, Ana. Sí, nos quedan dos en la sucursal de Osorno. Te lo guardamos hasta el sábado.']])
   chat(null, patitas, [['tutor', 'Hola, ¿Canela se lleva bien con gatos? Tengo una gata de 3 años.']])
+  // Una vecina encontró a Luna, avisó desde su medalla y sigue el chat con Ana; su último mensaje está sin leer.
+  {
+    const id = uid(), creado = t()
+    const filas = ([['entidad', 'Hola, encontré a Luna en la plaza de Rahue. Está tranquila y la tengo en mi casa.'], ['tutor', '¡Muchas gracias! ¿Puedo pasar a buscarla hoy en la tarde?'], ['entidad', 'Sí, estoy hasta las 20:00. Te espero en la entrada del supermercado de la plaza.']] as const)
+      .map(([de, texto]) => ({ id: uid(), conversacion_id: id, de, autor_id: de === 'tutor' ? tutor : null, texto, creado_en: t() }))
+    db.conversaciones.push({ id, tutor_id: tutor, pyme_id: null, ong_id: null, mascota_id: luna.id, hallador_nombre: 'Marcela', hallador_contacto: 'marcela.vecina@ejemplo.cl', hallador_correo: 'marcela.vecina@ejemplo.cl',
+      creado_en: creado, actualizado_en: filas[2].creado_en, leido_tutor_en: filas[1].creado_en, leido_entidad_en: filas[2].creado_en, cerrado_en: null, aviso_hallador_en: filas[1].creado_en, aviso_tutor_en: creado })
+    db.mensajes_chat.push(...filas)
+    db.secretos_chat.push({ secreto: uid().replace(/-/g, ''), conversacion_id: id, creado_en: creado })
+  }
   db.solicitudes_privacidad.push({ id: uid(), usuario_id: tutor2, derecho: 'acceso', detalle: 'Quiero saber qué datos personales guarda PetSuite sobre mí.', estado: 'recibida', respuesta: null, creado_en: hace(3 * 1440), vence_en: dayOffset(27), respondido_en: null })
   return db
 }
@@ -319,6 +337,7 @@ function stored(): Db | null {
     value.contactos_pymes ??= [] // compatibilidad con datos demo guardados antes de añadir la bandeja
     value.conversaciones ??= []
     value.mensajes_chat ??= []
+    value.secretos_chat ??= []
     return value
   } catch { return null /* almacenamiento no disponible o dañado */ }
 }

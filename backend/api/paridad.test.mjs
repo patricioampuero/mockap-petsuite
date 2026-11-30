@@ -307,8 +307,8 @@ test('Ficha Única: mascotas, accesos clínicos, registros con autoría, medalla
     await call('GET', '/qr/corto')
     await call('GET', '/qr/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
     await call('POST', `/qr/${token}/mensajes`, { mensaje: 'Hola' })
-    await call('POST', `/qr/${token}/mensajes`, { mensaje: 'Encontré a Luna cerca de la plaza.', nombre: 'Vecina', contacto: '+56911112222', latitud: -40.5741, longitud: -73.1349 })
-    await call('POST', `/qr/${token}/mensajes`, { mensaje: 'La vi de nuevo en la costanera.' })
+    const { data: conVecina } = await call('POST', `/qr/${token}/mensajes`, { mensaje: 'Encontré a Luna cerca de la plaza.', nombre: 'Vecina', contacto: '+56911112222', latitud: -40.5741, longitud: -73.1349 })
+    const { data: conCorreo } = await call('POST', `/qr/${token}/mensajes`, { mensaje: 'La vi de nuevo en la costanera.', contacto: 'Vecina@Ejemplo.cl' })
     // Cada mensaje avisa al tutor por correo (sin proveedor de correo, la bandeja guarda el aviso completo).
     await call.login('admin', 'admin@petsuite.cl')
     await call('GET', '/admin/correos', undefined, 'admin', { comparar: lista => lista.filter(c => c.tipo === 'aviso_qr') })
@@ -322,6 +322,33 @@ test('Ficha Única: mascotas, accesos clínicos, registros con autoría, medalla
     await call('PATCH', `/mascotas/mensajes/${avisos[0].id}`, { estado: 'leido' }, 'tutor')
     await call('GET', `/mascotas/${luna}/mensajes`, undefined, 'tutor')
 
+    // Chat con quien encontró a Luna: cada aviso devolvió un enlace privado (sin cuenta). Si dejó su correo, la
+    // primera respuesta del tutor le llega con un enlace nuevo (luego, como mucho una cada 10 minutos). El tutor
+    // puede cerrar el chat: se sigue viendo, pero nadie escribe más.
+    const secreto = conCorreo.chat
+    await call('GET', '/qr-chat/corto')
+    await call('GET', '/qr-chat/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
+    await call('GET', `/qr-chat/${secreto}`)
+    await call('POST', `/qr-chat/${secreto}/mensajes`, { texto: '  ' })
+    await call('POST', `/qr-chat/${secreto}/mensajes`, { texto: 'La tengo en mi casa, en calle Ramírez.' })
+    const { data: chatsTutor } = await call('GET', '/conversaciones', undefined, 'tutor')
+    const hallazgo = chatsTutor.find(c => c.tipo === 'hallazgo' && c.ultimo?.texto === 'La tengo en mi casa, en calle Ramírez.')
+    const conNegocio = chatsTutor.find(c => c.tipo === 'pyme')
+    await call('GET', `/conversaciones/${hallazgo.id}`, undefined, 'tutor2')
+    await call('GET', `/conversaciones/${hallazgo.id}`, undefined, 'tutor')
+    await call('POST', `/conversaciones/${hallazgo.id}/mensajes`, { texto: '¡Gracias! Voy en 20 minutos.' }, 'tutor')
+    await call('POST', `/conversaciones/${hallazgo.id}/mensajes`, { texto: 'Llevo su correa.' }, 'tutor')
+    await call('GET', '/admin/correos', undefined, 'admin', { comparar: lista => lista.filter(c => c.tipo === 'aviso_qr') })
+    await call('GET', `/qr-chat/${secreto}`)
+    await call('POST', `/conversaciones/${hallazgo.id}/cerrar`, undefined, 'tutor2')
+    await call('POST', `/conversaciones/${conNegocio.id}/cerrar`, undefined, 'tutor')
+    await call('POST', `/conversaciones/${hallazgo.id}/cerrar`, undefined, 'tutor')
+    await call('POST', `/conversaciones/${hallazgo.id}/cerrar`, undefined, 'tutor')
+    await call('POST', `/conversaciones/${hallazgo.id}/mensajes`, { texto: 'Hola' }, 'tutor')
+    await call('POST', `/qr-chat/${secreto}/mensajes`, { texto: '¿Sigue ahí?' })
+    await call('GET', `/qr-chat/${secreto}`)
+    await call('GET', '/conversaciones', undefined, 'tutor')
+
     const { data: nueva } = await call('POST', `/mascotas/${luna}/medallas`, undefined, 'tutor')
     await call('POST', `/mascotas/${luna}/medallas`, undefined, 'tutor2')
     await call('GET', `/qr/${token}`)
@@ -330,6 +357,8 @@ test('Ficha Única: mascotas, accesos clínicos, registros con autoría, medalla
     await call('DELETE', `/mascotas/${luna}/medallas/activa`, undefined, 'tutor')
     await call('DELETE', `/mascotas/${luna}/medallas/activa`, undefined, 'tutor')
     await call('GET', `/qr/${nueva.token_publico}`)
+    // El chat sigue abierto aunque la medalla ya no funcione: no depende del código de la medalla.
+    await call('GET', `/qr-chat/${conVecina.chat}`)
     await call('POST', `/mascotas/${luna}/medallas`, undefined, 'tutor')
     await call('GET', '/mascotas', undefined, 'tutor')
   })

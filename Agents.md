@@ -1355,3 +1355,57 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
   - `npm test`: 61 de 61. La paridad suma los pasos del chat con negocio y ONG en ambos backends: validación (vacío, sin entidad, con enlace), ficha pública 422, negocio inexistente 404, cuenta sin rol de tutor 403, conversación reutilizada, jefe de local con el permiso, clínico de otra Pyme 404, ONG no verificada 404, segunda ONG sin acceso, mensajes sin leer y lectura.
   - Revisión con Chromium sobre la build de Pages (mock): el tutor escribe desde el perfil de Huellitas Osorno; el negocio ve «1 sin leer» en el menú y responde; el tutor recibe la respuesta en Mensajes; la ONG responde la pregunta sobre Canela, y el tutor la ve en el perfil de la ONG y en la ficha de adopción. También se revisó el perfil sin sesión. Se hizo a 1366 px en claro y oscuro y a 390 px en oscuro, sin errores de JavaScript ni desbordamiento horizontal.
   - Durante la revisión se corrigieron dos fallas: el texto de las burbujas propias no se leía, y en el teléfono la caja de texto quedaba bajo el borde de la pantalla.
+
+### Chat con quien encuentra la mascota y estilo Messenger
+
+- Fecha: 2026-11-30.
+- Rama: `patricioampuero/chat-messenger-hallazgo`, creada desde `origin/main` después de fusionar el chat con negocios y ONG.
+- Archivos agregados: `backend/db/migrations/014_chat_hallazgo.sql`, `backend/api/chat-base.ts`, `src/modules/chat/messenger.tsx` y `src/modules/chat/hallazgo.tsx`.
+- Archivos modificados:
+  - API: `backend/api/chat.ts` y `backend/api/ficha.ts`.
+  - Mock: `src/mock/chat.ts`, `src/mock/server.ts` y `src/mock/db.ts` (clave `petsuite-mock-db-v10`).
+  - Compartidos: `src/shared/chat.ts`, `src/shared/avisos.ts` y `src/shared/limites.ts`.
+  - Base: `backend/db/seed.mjs`.
+  - Interfaz: `src/main.tsx`, `src/App.tsx`, `src/modules/chat/chat.tsx`, `src/modules/tutor/tutor.tsx`, `src/modules/directory/directory.tsx`, `src/modules/directory/public-business.tsx`, `src/modules/ong/adoption.tsx`, `src/modules/ong/ong-profile.tsx` y `src/styles/design-pro.css`.
+  - Pruebas: `backend/api/paridad.test.mjs` y `backend/api/limites.test.mjs`.
+  - Otros: `AGENTS.md`.
+- Cambio realizado:
+  - **Chat sin cuenta para quien encuentra la mascota.**
+    - El aviso desde la ficha pública del QR abre un chat con el tutor. Su mensaje es el primero de la conversación.
+    - Quien avisó recibe un enlace privado, que queda guardado en su navegador. Al volver a escanear la medalla ve «Ya le escribiste al tutor» y puede abrir el chat.
+    - El tutor ve el chat en Mensajes, con la etiqueta «Encontró a tu mascota», el contacto que dejó esa persona y el botón «Cerrar chat». Un chat cerrado se sigue viendo, pero nadie puede escribir.
+    - Quien avisó no ve ningún dato del tutor: la ventana dice «Tutor de Luna». La respuesta pública es una lista blanca: la mascota, los mensajes y si el chat está cerrado, sin ids internos.
+    - El chat sigue abierto aunque el tutor reemplace o desactive la medalla. Vence tras 30 días sin mensajes.
+  - **Avisos por correo.**
+    - Si quien avisó dejó un correo como contacto, la respuesta del tutor le llega con un enlace nuevo a `#hallazgo/<enlace>`, la página del chat. La copia de la bandeja omite el mensaje y el enlace.
+    - Cuando esa persona vuelve a escribir, el tutor recibe un aviso para leerlo en Mensajes.
+    - Cada lado recibe como mucho un correo cada 10 minutos.
+    - El correo del aviso QR ahora invita al tutor a responder por chat.
+  - **Rutas.**
+    - `POST /qr/:token/mensajes` devuelve el enlace del chat. Si el chat no se puede abrir, por ejemplo antes de aplicar la migración, el aviso igual se guarda.
+    - Nuevas: `GET /qr-chat/:secreto`, `POST /qr-chat/:secreto/mensajes` y `POST /conversaciones/:id/cerrar`.
+    - `GET /conversaciones/:id` suma `visto_en`, que indica hasta cuándo leyó el otro lado.
+    - El límite es de 30 mensajes por chat y hora, además de los 60 por cliente.
+  - **Migración 014.** La conversación puede apuntar a una mascota, con los datos de quien la encontró y la fecha de cierre. La tabla `secretos_chat` guarda los enlaces como SHA-256 y tiene RLS.
+  - **Estilo Messenger para todos los chats.**
+    - Burbujas redondeadas y agrupadas, con la hora entre grupos. El último mensaje propio muestra «Enviado» o «Visto».
+    - Avatar con la foto del negocio, la ONG o la mascota, y caja redonda para escribir.
+    - En el perfil del negocio o de la ONG, una tarjeta con el último mensaje y el botón «Enviar mensaje» abre una ventana flotante abajo a la derecha. La ventana se minimiza, sigue abierta al cambiar de vista y caben dos a la vez.
+    - En el teléfono, la ventana ocupa la pantalla.
+    - En el directorio y en la ficha de adopción, abrir el chat cierra el modal para que la ventana se pueda usar.
+  - La lógica que comparten la ficha pública y el chat pasó a `backend/api/chat-base.ts`, para evitar una importación circular entre módulos del API.
+- Motivo: el usuario pidió un chat estilo Facebook cuando alguien encuentra la mascota, y el mismo estilo para el chat con negocios y ONG. Eligió que quien encuentra la mascota no necesite cuenta y que reciba la respuesta por correo con un enlace.
+- Base real: la migración 014 se aplicó antes de fusionar. Quedan 14 migraciones, `secretos_chat` tiene RLS y la versión publicada siguió respondiendo (`/healthz` con `"base":"ok"`), porque la migración solo agrega columnas opcionales y una tabla.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores y `npm run build -- --base=/mockap-petsuite/` correcto.
+  - `npm test`: 61 de 61 y `git diff --check` correcto. `limites.test.mjs` ahora comprueba que el aviso devuelve el enlace del chat.
+  - La paridad suma 21 pasos en ambos backends, entre ellos:
+    - enlace inválido o inexistente, mensaje vacío, chat ajeno y cierre por quien no corresponde;
+    - correo a quien avisó con enlace nuevo, y uno solo aunque el tutor envíe dos mensajes;
+    - cierre de un chat con un negocio, que responde 422, y escritura en un chat cerrado, que responde 409 desde los dos lados;
+    - chat abierto después de desactivar la medalla.
+  - Revisión con Chromium sobre la build de Pages (mock), a 1366 px en claro y a 390 px en oscuro:
+    - Pedro avisa desde el QR con su correo y se abre la ventana. Ana ve «3 sin leer», responde, y Pedro recibe la respuesta sola en su ventana.
+    - El correo a Pedro trae el enlace y la página `#hallazgo` muestra el chat cerrado.
+    - Ana chatea con Huellitas en una ventana flotante. En el directorio, el modal se cierra y la ventana se abre y se minimiza.
+    - Sin errores de JavaScript ni desbordamiento horizontal.

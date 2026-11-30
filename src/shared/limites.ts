@@ -45,6 +45,9 @@ export function limitesDe(method: string, path: string, body: unknown, cliente: 
   if (path === '/imagenes') return { reglas: [{ clave: `imagenes:${cliente}`, max: 30, segundos: 3600 }], cuenta: 'exito' }
   // Chat con negocios y ONG: 60 mensajes por cliente cada hora, para que nadie inunde a la otra parte.
   if (path === '/conversaciones' || /^\/conversaciones\/[^/]+\/mensajes$/.test(path)) return { reglas: [{ clave: `chat:${cliente}`, max: 60, segundos: 3600 }], cuenta: 'exito' }
+  // Chat de quien encontró una mascota (sin cuenta): además, 30 mensajes por chat cada hora.
+  const hallazgo = /^\/qr-chat\/([^/]+)\/mensajes$/.exec(path)
+  if (hallazgo) return { reglas: [{ clave: `chat-qr:${hallazgo[1]}`, max: 30, segundos: 3600 }, { clave: `chat:${cliente}`, max: 60, segundos: 3600 }], cuenta: 'exito' }
   const qr = /^\/qr\/([^/]+)\/mensajes$/.exec(path)
   if (qr) {
     return { reglas: [{ clave: `qr:${qr[1]}:${cliente}`, max: 5, segundos: 3600 }, { clave: `qr:${qr[1]}`, max: 30, segundos: 86_400 }], cuenta: 'exito' }

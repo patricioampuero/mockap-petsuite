@@ -10,7 +10,9 @@ import { emergencyContactSchema, medicalEntrySchema, petDetailsSchema, petHealth
 import { AdoptionCatalog } from '../ong/adoption'
 import { CommunityView, type Tipo } from '../community/community'
 import { DirectoryView, type DirectorioInicial } from '../directory/directory'
-import { BandejaChat } from '../chat/chat'
+import { abrirChat, BandejaChat } from '../chat/chat'
+import { chatGuardado, guardarChat, tutorDe } from '../chat/hallazgo'
+import { correoDeContacto } from '../../shared/chat'
 import { AdoptionShowcase, CommunityPulse, NearbyServices, QuickRoutes, TutorJourney, enComuna, useTutorHome, type Paso, type Ruta } from './tutor-home'
 import { BannerStrip } from '../promotions/promotions'
 import { useModalFocus } from '../../shared/accessibility'
@@ -266,7 +268,7 @@ function PetMessages({ pet }: { pet: Mascota }) {
   const mark = async (id: string, estado: 'leido' | 'respondido') => { await api(`/mascotas/mensajes/${id}`, { method: 'PATCH', body: { estado } }); await reload() }
   if (!messages.length) return null
   return <section className="pet-health-section"><div className="pet-section-head"><div><p className="eyebrow">CONTACTO SEGURO</p><h3>Mensajes de quien encontró a {pet.nombre}</h3></div></div>
-    <div className="demo-contact-list">{messages.map(m => <div key={m.id}><small>{new Date(m.enviado_en).toLocaleString('es-CL')} · {m.estado === 'nuevo' ? 'Nuevo' : m.estado === 'leido' ? 'Leído' : 'Respondido'}</small><p>{m.mensaje}</p>{(m.remitente_nombre || m.remitente_contacto) && <p><b>{m.remitente_nombre}</b> {m.remitente_contacto && `· ${m.remitente_contacto}`}</p>}{m.latitud && m.longitud && <a className="text-button" target="_blank" rel="noopener noreferrer" href={`https://www.openstreetmap.org/?mlat=${m.latitud}&mlon=${m.longitud}#map=17/${m.latitud}/${m.longitud}`}>Ver ubicación aproximada <ArrowRight size={14} /></a>}{m.estado !== 'respondido' && <button className="text-button" onClick={() => mark(m.id, m.estado === 'nuevo' ? 'leido' : 'respondido')}>{m.estado === 'nuevo' ? 'Marcar como leído' : 'Marcar como respondido'}</button>}</div>)}</div></section>
+    <div className="demo-contact-list">{messages.map(m => <div key={m.id}><small>{new Date(m.enviado_en).toLocaleString('es-CL')} · {m.estado === 'nuevo' ? 'Nuevo' : m.estado === 'leido' ? 'Leído' : 'Respondido'}</small><p>{m.mensaje}</p>{(m.remitente_nombre || m.remitente_contacto) && <p><b>{m.remitente_nombre}</b> {m.remitente_contacto && `· ${m.remitente_contacto}`}</p>}{m.latitud && m.longitud && <a className="text-button" target="_blank" rel="noopener noreferrer" href={`https://www.openstreetmap.org/?mlat=${m.latitud}&mlon=${m.longitud}#map=17/${m.latitud}/${m.longitud}`}>Ver ubicación aproximada <ArrowRight size={14} /></a>}<a className="text-button" href="#mensajes"><MessageCircle size={14} aria-hidden="true" /> Responder por chat</a>{m.estado !== 'respondido' && <button className="text-button" onClick={() => mark(m.id, m.estado === 'nuevo' ? 'leido' : 'respondido')}>{m.estado === 'nuevo' ? 'Marcar como leído' : 'Marcar como respondido'}</button>}</div>)}</div></section>
 }
 
 function HealthModal({ pet, initialField, onClose, onSave }: { pet: Mascota; initialField?: 'allergies' | 'conditions' | null; onClose: () => void; onSave: (next: FichaDatos) => Promise<void> }) {
@@ -414,6 +416,10 @@ export function EmergencyView({ token }: { token: string | null }) {
   const [error, setError] = useState('')
   const [messageError, setMessageError] = useState('')
   const [busy, setBusy] = useState(false)
+  // Enlace privado del chat con el tutor, si ya se avisó desde este navegador.
+  const [chat, setChat] = useState<string | null>(null)
+  const abrirHilo = (p: PublicaEmergencia, secreto: string, minimizada = false) =>
+    abrirChat({ clave: `qr:${secreto}`, tipo: 'hallazgo', secreto, titulo: tutorDe(p.nombre), subtitulo: 'Chat privado', foto: p.foto_url, minimizada })
 
   useEffect(() => {
     let cancelled = false
@@ -422,7 +428,11 @@ export function EmergencyView({ token }: { token: string | null }) {
     setState('loading')
     setSent(false)
     api<PublicaEmergencia>(`/qr/${token}`).then(p => {
-      if (!cancelled) { setPet(p); setState('ok') }
+      if (cancelled) return
+      setPet(p); setState('ok')
+      const previo = chatGuardado(token)
+      setChat(previo)
+      if (previo) abrirChat({ clave: `qr:${previo}`, tipo: 'hallazgo', secreto: previo, titulo: tutorDe(p.nombre), subtitulo: 'Chat privado', foto: p.foto_url, minimizada: true })
     }).catch(e => {
       if (!cancelled) setState(e instanceof ApiError && e.status === 410 ? 'disabled' : e instanceof ApiError && e.status === 404 ? 'invalid' : 'network')
     })
@@ -437,7 +447,8 @@ export function EmergencyView({ token }: { token: string | null }) {
     const network = state === 'network'
     return <div className="emergency-page"><main className="emergency-card emergency-invalid"><QrCode size={35} aria-hidden="true" /><h1>{network ? 'No pudimos cargar la ficha' : disabled ? 'Medalla desactivada' : 'Medalla no válida'}</h1><p>{network ? 'Revisa tu conexión e inténtalo de nuevo. Si es urgente, pide ayuda a una veterinaria cercana.' : disabled ? 'Su tutor reemplazó o desactivó esta medalla, por eso ya no muestra la ficha. Si encontraste a esta mascota, llévala a una veterinaria cercana para revisar si tiene microchip o avisa en el muro comunal de PetSuite.' : 'Este código no existe. Revisa que el enlace esté completo. Si encontraste una mascota, pide ayuda a una veterinaria cercana.'}</p>{network ? <button type="button" className="primary" onClick={retry}>Reintentar</button> : <a className="secondary" href={import.meta.env.BASE_URL}>Ir a PetSuite</a>}</main></div>
   }
-  if (sent) return <div className="emergency-page"><main className="emergency-card emergency-invalid" role="status"><div className="success-mark"><Check size={26} aria-hidden="true" /></div><h1>Aviso enviado</h1><p>Enviamos tu mensaje al tutor de {pet.nombre}. Gracias por ayudar. No se muestran datos personales del tutor.</p></main></div>
+  if (sent) return <div className="emergency-page"><main className="emergency-card emergency-invalid" role="status"><div className="success-mark"><Check size={26} aria-hidden="true" /></div><h1>Aviso enviado</h1><p>Enviamos tu mensaje al tutor de {pet.nombre}. Gracias por ayudar. No se muestran datos personales del tutor.</p>
+    {chat && <><p>Si te responde, lo verás en el chat privado{correoDeContacto(form.contact) ? ' y te avisaremos a tu correo' : ''}. Puedes seguir escribiéndole ahí.</p><button type="button" className="primary" onClick={() => abrirHilo(pet, chat)}><MessageCircle size={17} aria-hidden="true" /> Abrir el chat</button></>}</main></div>
 
   const locate = () => navigator.geolocation?.getCurrentPosition(
     pos => setPlace({ latitud: Number(pos.coords.latitude.toFixed(3)), longitud: Number(pos.coords.longitude.toFixed(3)) }),
@@ -448,7 +459,9 @@ export function EmergencyView({ token }: { token: string | null }) {
     if (!result.success) { setMessageError(result.error.issues[0]?.message || 'Revisa tu mensaje'); requestAnimationFrame(() => document.getElementById('emergency-message')?.focus()); return }
     setBusy(true); setError(''); setMessageError('')
     try {
-      await api(`/qr/${token}/mensajes`, { method: 'POST', body: { mensaje: result.data.message, ...(form.name.trim() ? { nombre: form.name.trim() } : {}), ...(form.contact.trim() ? { contacto: form.contact.trim() } : {}), ...(place || {}) } })
+      const r = await api<{ ok: boolean; chat?: string | null }>(`/qr/${token}/mensajes`, { method: 'POST', body: { mensaje: result.data.message, ...(form.name.trim() ? { nombre: form.name.trim() } : {}), ...(form.contact.trim() ? { contacto: form.contact.trim() } : {}), ...(place || {}) } })
+      // El aviso abre un chat con el tutor: el enlace queda en este navegador y la ventana se abre al tiro.
+      if (r.chat && token) { guardarChat(token, r.chat); setChat(r.chat); abrirHilo(pet, r.chat) }
       setSent(true)
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 410)) setState(e.status === 410 ? 'disabled' : 'invalid')
@@ -459,6 +472,7 @@ export function EmergencyView({ token }: { token: string | null }) {
     {pet.alertasCriticas.length > 0 && <div className="emergency-alert"><TriangleAlert size={22} aria-hidden="true" /><div><strong>Atención</strong><p>{pet.alertasCriticas.join(' · ')}</p></div></div>}
     <div className="public-emergency-facts"><div><strong>Alergias</strong><p>{pet.alergias.length ? pet.alergias.map(a => a.agente).join(', ') : 'No registradas'}</p></div><div><strong>Condiciones médicas</strong><p>{pet.condiciones.length ? pet.condiciones.join(', ') : 'No registradas'}</p></div>{pet.notaEmergencia && <div><strong>Indicación importante</strong><p>{pet.notaEmergencia}</p></div>}</div>
     <p className="privacy-note"><ShieldCheck size={18} aria-hidden="true" /> Esta ficha no muestra RUT, teléfono, dirección ni correo del tutor.</p>
-    <section className="public-contact-demo"><h2>¿Encontraste a {pet.nombre}?</h2><p>Envía un aviso seguro: el tutor lo recibe sin que se revelen sus datos. Tus datos son opcionales y solo se usarán para coordinar la entrega.</p>
-      <form onSubmit={submit} noValidate><label htmlFor="emergency-message">Mensaje<textarea id="emergency-message" rows={4} maxLength={500} value={form.message} aria-invalid={!!messageError} aria-describedby={messageError ? 'emergency-message-error' : undefined} onChange={e => { setForm({ ...form, message: e.target.value }); setMessageError(''); setError('') }} placeholder="Cuéntale dónde y cómo la encontraste..." /></label>{messageError && <p className="form-error" id="emergency-message-error">{messageError}</p>}<label>Tu nombre (opcional)<input maxLength={80} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label><label>Cómo contactarte (opcional)<input maxLength={120} value={form.contact} onChange={e => setForm({ ...form, contact: e.target.value })} placeholder="Teléfono o correo" /></label><button type="button" className="secondary full" onClick={locate}><MessageCircle size={16} aria-hidden="true" /> {place ? 'Ubicación aproximada incluida' : 'Incluir mi ubicación aproximada'}</button>{error && <p className="form-error" role="alert">{error}</p>}<button className="primary full" disabled={busy}>{busy ? 'Enviando...' : 'Avisar al tutor'}</button></form></section></main></div>
+    {chat && <div className="msn-aviso-previo"><MessageCircle size={22} aria-hidden="true" /><div><strong>Ya le escribiste al tutor de {pet.nombre}</strong><p>Sigue la conversación en tu chat privado.</p></div><button type="button" className="primary" onClick={() => abrirHilo(pet, chat)}>Abrir chat</button></div>}
+    <section className="public-contact-demo"><h2>¿Encontraste a {pet.nombre}?</h2><p>Envía un aviso seguro: el tutor lo recibe sin que se revelen sus datos, y pueden seguir conversando por un chat privado. Tus datos son opcionales y solo se usarán para coordinar la entrega.</p>
+      <form onSubmit={submit} noValidate><label htmlFor="emergency-message">Mensaje<textarea id="emergency-message" rows={4} maxLength={500} value={form.message} aria-invalid={!!messageError} aria-describedby={messageError ? 'emergency-message-error' : undefined} onChange={e => { setForm({ ...form, message: e.target.value }); setMessageError(''); setError('') }} placeholder="Cuéntale dónde y cómo la encontraste..." /></label>{messageError && <p className="form-error" id="emergency-message-error">{messageError}</p>}<label>Tu nombre (opcional)<input maxLength={80} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label><label>Cómo contactarte (opcional)<input maxLength={120} value={form.contact} aria-describedby="emergency-contact-hint" onChange={e => setForm({ ...form, contact: e.target.value })} placeholder="Teléfono o correo" /><small id="emergency-contact-hint" className="muted">Si dejas tu correo, te avisamos cuando el tutor responda.</small></label><button type="button" className="secondary full" onClick={locate}><MessageCircle size={16} aria-hidden="true" /> {place ? 'Ubicación aproximada incluida' : 'Incluir mi ubicación aproximada'}</button>{error && <p className="form-error" role="alert">{error}</p>}<button className="primary full" disabled={busy}>{busy ? 'Enviando...' : 'Avisar al tutor'}</button></form></section></main></div>
 }

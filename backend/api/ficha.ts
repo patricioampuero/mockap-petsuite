@@ -5,6 +5,7 @@ import type { FichaDatos } from '../../src/shared/api'
 import { correoAvisoQr } from '../../src/shared/avisos'
 import { fotoPropia, liberarImagen } from './imagenes'
 import { auth, baseApp, enviarCorreo, type Usuario } from './auth'
+import { abrirChatHallazgo } from './chat-base'
 import { fail, fecha, idDe, now, on, parse, porTexto, uid, una, type Req } from './core'
 import type { Sql } from './db'
 import { clinicasDe } from './negocio'
@@ -294,6 +295,17 @@ on('POST', '/qr/:token/mensajes', async req => {
   }), req.body)
   await req.sql('insert into mensajes_qr (id, medalla_id, remitente_nombre, remitente_contacto, mensaje, latitud, longitud, estado, enviado_en) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
     [uid(), m.medalla_id, d.nombre || null, d.contacto || null, d.mensaje, d.latitud ?? null, d.longitud ?? null, 'nuevo', now()])
+  // El aviso abre un chat con el tutor; quien escribió vuelve a él con el enlace privado que recibe aquí.
+  // Si el chat no se puede abrir (por ejemplo, sin la migración 014), el aviso igual queda guardado.
+  let chat: string | null = null
+  await req.sql('savepoint chat_qr')
+  try {
+    chat = await abrirChatHallazgo(req.sql, { mascotaId: m.id, tutorId: m.tutor_id, texto: d.mensaje, nombre: d.nombre, contacto: d.contacto })
+    await req.sql('release savepoint chat_qr')
+  } catch (error) {
+    await req.sql('rollback to savepoint chat_qr')
+    console.error('No se pudo abrir el chat del aviso:', error)
+  }
   // Aviso al tutor. Si el correo no sale, el mensaje igual queda guardado y el tutor lo ve en la ficha.
   // La copia de la bandeja omite el mensaje y los datos de quien escribió.
   const tutor = await una<{ correo: string; nombre_visible: string }>(req.sql, "select correo, nombre_visible from usuarios where id = $1 and estado = 'activo'", [m.tutor_id])
@@ -309,5 +321,5 @@ on('POST', '/qr/:token/mensajes', async req => {
       console.error('No se pudo registrar el aviso al tutor:', error)
     }
   }
-  return { ok: true }
+  return { ok: true, chat }
 })
