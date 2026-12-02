@@ -7,14 +7,25 @@
 // el plan si está aprobado, por el monto exacto y en pesos: un aviso falso no puede activar nada.
 import { planPorId, type Plan } from '../../src/modules/plans/plans'
 import { ApiError } from '../../src/shared/errors'
-import { correoPagoMercadoPago, MERCADO_PAGO_CAIDO, MERCADO_PAGO_NO_DISPONIBLE, retornoMercadoPago, SIN_PAGO_MP } from '../../src/shared/pagos'
-import { baseApp, correoDe, enviarCorreo } from './auth'
+import {
+  correoPagoMercadoPago, MERCADO_PAGO_CAIDO, MERCADO_PAGO_NO_DISPONIBLE, retornoMercadoPago, SIN_PAGO_MP, SOLO_DEMO_SIMULA_MP, urlPagoSimulado,
+} from '../../src/shared/pagos'
+import { esCorreoDemo } from '../../src/shared/demo'
+import { auth, baseApp, correoDe, enviarCorreo } from './auth'
 import { fail, idDe, now, on, una } from './core'
 import type { Sql } from './db'
 import { miPyme, PYME, type Pyme, type Suscripcion } from './negocio'
 import { activarPeriodo } from './pymes'
 
 export const mercadoPagoDisponible = () => !!process.env.MP_ACCESS_TOKEN
+
+// Sin MP_ACCESS_TOKEN, las cuentas de demostración pagan en una página simulada (src/shared/pagos.ts). MP_SIMULADO=1
+// la abre a todas las cuentas: solo lo usan las pruebas, para comparar el API con la demo.
+const simulacionGlobal = () => process.env.MP_SIMULADO === '1'
+export const mpSimuladoParaCorreo = (correo: string | null | undefined) => !mercadoPagoDisponible() && (simulacionGlobal() || esCorreoDemo(correo))
+/** Si el negocio paga en la página simulada: sin token y con un dueño que es cuenta de demostración. */
+export const mpSimuladoPara = async (sql: Sql, p: Pyme) => !mercadoPagoDisponible() && (simulacionGlobal() || esCorreoDemo(await correoDe(sql, p.propietario_id)))
+export { urlPagoSimulado }
 const apiMp = () => (process.env.MP_API_URL || 'https://api.mercadopago.com').replace(/\/+$/, '')
 const esPrueba = () => (process.env.MP_ACCESS_TOKEN ?? '').startsWith('TEST-')
 
@@ -97,7 +108,14 @@ export async function verificarPagoMp(sql: Sql, pagoId: string) {
   return false
 }
 
-on('GET', '/pagos/medios', () => ({ transferencia: true, mercadopago: mercadoPagoDisponible() }))
+// Medios de pago de quien pregunta. Con token, Mercado Pago de verdad (o de prueba) para todos; sin token, la página
+// simulada solo para las cuentas de demostración.
+on('GET', '/pagos/medios', async req => {
+  if (mercadoPagoDisponible()) return { transferencia: true, mercadopago: true, simulado: false }
+  let simulado = simulacionGlobal()
+  if (!simulado && req.session) simulado = await auth(req).then(u => esCorreoDemo(u.correo), () => false)
+  return { transferencia: true, mercadopago: simulado, simulado }
+})
 
 // Aviso de Mercado Pago (webhook o IPN). Siempre responde 200 salvo que Mercado Pago no conteste, para que reintente.
 on('POST', '/pagos/mercadopago/webhook', async req => {
@@ -113,10 +131,11 @@ on('POST', '/pagos/mercadopago/webhook', async req => {
 // Al volver de Mercado Pago: si el aviso todavía no llegó, se consulta el pago directamente.
 on('POST', '/pymes/:id/pagos/:pagoId/mercadopago/verificar', async req => {
   const p = await miPyme(req, 'suscripcion')
-  if (!mercadoPagoDisponible()) return fail(422, MERCADO_PAGO_NO_DISPONIBLE)
+  if (!mercadoPagoDisponible() && !(await mpSimuladoPara(req.sql, p))) return fail(422, MERCADO_PAGO_NO_DISPONIBLE)
   const pago = await una<Pago>(req.sql, `select pg.* from pagos pg join suscripciones s on s.id = pg.suscripcion_id where pg.id = $1 and pg.canal = 'mercadopago' and s.pyme_id = $2`, [idDe(req.params.pagoId), p.id])
   if (!pago) return fail(404, SIN_PAGO_MP)
-  if (pago.estado === 'pendiente') await verificarPagoMp(req.sql, pago.id)
+  // Un pago simulado ya quedó confirmado (o sigue pendiente) en la base: no hay a quién consultar.
+  if (pago.estado === 'pendiente' && mercadoPagoDisponible()) await verificarPagoMp(req.sql, pago.id)
   const r = await una<{ estado: string; inicio: string; fin: string }>(req.sql, 'select pg.estado, s.inicio, s.fin from pagos pg join suscripciones s on s.id = pg.suscripcion_id where pg.id = $1', [pago.id])
   return r!
 })
@@ -124,11 +143,25 @@ on('POST', '/pymes/:id/pagos/:pagoId/mercadopago/verificar', async req => {
 // Volver a abrir el pago (la Pyme cerró la ventana o venció la preferencia): una preferencia nueva para el mismo pago.
 on('POST', '/pymes/:id/pagos/:pagoId/mercadopago', async req => {
   const p = await miPyme(req, 'suscripcion')
-  if (!mercadoPagoDisponible()) return fail(422, MERCADO_PAGO_NO_DISPONIBLE)
+  const simulado = await mpSimuladoPara(req.sql, p)
+  if (!mercadoPagoDisponible() && !simulado) return fail(422, MERCADO_PAGO_NO_DISPONIBLE)
   const pago = await una<Pago & { plan_id: number }>(req.sql, `select pg.*, s.plan_id from pagos pg join suscripciones s on s.id = pg.suscripcion_id
     where pg.id = $1 and pg.canal = 'mercadopago' and pg.estado = 'pendiente' and s.pyme_id = $2`, [idDe(req.params.pagoId), p.id])
   if (!pago) return fail(404, SIN_PAGO_MP)
+  if (simulado) return { url: urlPagoSimulado(pago.id) }
   const pref = await crearPreferencia(pago.id, planPorId(pago.plan_id), pago.monto_clp, p.nombre_comercial, await correoDe(req.sql, p.propietario_id))
   await req.sql('update pagos set referencia = $2 where id = $1', [pago.id, pref.preferencia])
   return { url: pref.url }
+})
+
+// Página de pago simulada: «Pagar» confirma el pago como si Mercado Pago lo hubiera aprobado, por el monto exacto y en
+// pesos, y activa el plan por el mismo camino. Solo para las cuentas de demostración, sin token.
+on('POST', '/pymes/:id/pagos/:pagoId/mercadopago/simular', async req => {
+  const p = await miPyme(req, 'suscripcion')
+  if (!(await mpSimuladoPara(req.sql, p))) return fail(403, SOLO_DEMO_SIMULA_MP)
+  const pago = await una<Pago>(req.sql, `select pg.* from pagos pg join suscripciones s on s.id = pg.suscripcion_id
+    where pg.id = $1 and pg.canal = 'mercadopago' and pg.estado = 'pendiente' and s.pyme_id = $2`, [idDe(req.params.pagoId), p.id])
+  if (!pago) return fail(404, SIN_PAGO_MP)
+  await aplicarPagoMp(req.sql, { id: 'SIMULADO', status: 'approved', external_reference: pago.id, transaction_amount: pago.monto_clp, currency_id: 'CLP' })
+  return (await una<{ estado: string; inicio: string; fin: string }>(req.sql, 'select pg.estado, s.inicio, s.fin from pagos pg join suscripciones s on s.id = pg.suscripcion_id where pg.id = $1', [pago.id]))!
 })

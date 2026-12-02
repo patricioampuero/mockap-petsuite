@@ -57,7 +57,7 @@ test('Mercado Pago: preferencia, webhook, verificación, reintento y reemplazo',
     const [pyme] = await handle('GET', '/pymes/mias', undefined, pelu)
     const plata = PLANES.find(p => p.codigo === 'plata')
 
-    assert.deepEqual(await handle('GET', '/pagos/medios', undefined, null), { transferencia: true, mercadopago: true })
+    assert.deepEqual(await handle('GET', '/pagos/medios', undefined, null), { transferencia: true, mercadopago: true, simulado: false })
 
     // 1. La preferencia: monto del plan en pesos, referencia al pago de PetSuite, regreso a la app y aviso por https.
     const avisosAntes = (await fila("select count(*)::int as n from correos where asunto like 'Pago por confirmar%'")).n
@@ -121,11 +121,56 @@ test('Mercado Pago: preferencia, webhook, verificación, reintento y reemplazo',
 
     // 7. Sin MP_ACCESS_TOKEN, Mercado Pago no se ofrece.
     delete process.env.MP_ACCESS_TOKEN
-    assert.deepEqual(await handle('GET', '/pagos/medios', undefined, null), { transferencia: true, mercadopago: false })
+    assert.deepEqual(await handle('GET', '/pagos/medios', undefined, null), { transferencia: true, mercadopago: false, simulado: false })
     assert.equal((await estado(422, handle('POST', `/pymes/${pyme.id}/suscripcion`, { plan_id: plata.id, canal: 'mercadopago' }, pelu))).message, MERCADO_PAGO_NO_DISPONIBLE)
   } finally {
     delete process.env.MP_ACCESS_TOKEN; delete process.env.MP_API_URL; delete process.env.APP_URL
     await database.close()
     await new Promise(resolve => falso.close(resolve))
+  }
+})
+
+test('sin MP_ACCESS_TOKEN, solo las cuentas de demostración pagan en la página simulada', async () => {
+  const { database, client } = await pgliteDatabase()
+  try {
+    await migrate(client, () => {})
+    await seedDemo(client, { log: () => {} })
+    // La peluquería pasa a ser una cuenta de demostración; la tienda sigue siendo una cuenta común.
+    await client.query("update usuarios set correo = 'peluqueria@demo.petsuite.space' where correo = 'peluqueria@petsuite.cl'")
+    const handle = createApi(database)
+    const sesion = async correo => { const r = await handle('POST', '/auth/login', { correo, clave: 'petsuite123' }, null); return { token: r.token, id: r.usuario.id, rol: r.usuario.rol, nombre: '', comunaId: null } }
+    const estado = async (status, promesa) => { const e = await promesa.then(() => null, x => x); assert.equal(e?.status, status, e?.message); return e }
+    const fila = async (sql, params) => (await client.query(sql, params)).rows[0]
+    const demo = await sesion('peluqueria@demo.petsuite.space'), comun = await sesion('tienda@petsuite.cl')
+    const [pymeDemo] = await handle('GET', '/pymes/mias', undefined, demo)
+    const [pymeComun] = await handle('GET', '/pymes/mias', undefined, comun)
+    const plata = PLANES.find(p => p.codigo === 'plata')
+
+    // Los medios dependen de quién pregunta: sin sesión o con una cuenta común, solo transferencia.
+    assert.deepEqual(await handle('GET', '/pagos/medios', undefined, null), { transferencia: true, mercadopago: false, simulado: false })
+    assert.deepEqual(await handle('GET', '/pagos/medios', undefined, comun), { transferencia: true, mercadopago: false, simulado: false })
+    assert.deepEqual(await handle('GET', '/pagos/medios', undefined, demo), { transferencia: true, mercadopago: true, simulado: true })
+
+    // Una cuenta común no puede elegir Mercado Pago ni activar un plan con la página simulada.
+    assert.equal((await estado(422, handle('POST', `/pymes/${pymeComun.id}/suscripcion`, { plan_id: plata.id, canal: 'mercadopago' }, comun))).message, MERCADO_PAGO_NO_DISPONIBLE)
+
+    // La cuenta de demostración abre la página simulada; al pagar, el plan queda activo y le llega el correo.
+    const r = await handle('POST', `/pymes/${pymeDemo.id}/suscripcion`, { plan_id: plata.id, canal: 'mercadopago' }, demo)
+    assert.equal(r.pago_url, `#pago-simulado/${r.pago_id}`)
+    assert.deepEqual(await handle('POST', `/pymes/${pymeDemo.id}/pagos/${r.pago_id}/mercadopago`, undefined, demo), { url: `#pago-simulado/${r.pago_id}` })
+    assert.equal((await handle('POST', `/pymes/${pymeDemo.id}/pagos/${r.pago_id}/mercadopago/verificar`, undefined, demo)).estado, 'pendiente')
+    assert.equal((await handle('POST', `/pymes/${pymeDemo.id}/pagos/${r.pago_id}/mercadopago/simular`, undefined, demo)).estado, 'confirmado')
+    assert.deepEqual(await fila('select estado, referencia from pagos where id = $1', [r.pago_id]), { estado: 'confirmado', referencia: 'MP-SIMULADO' })
+    assert.ok(await fila("select 1 from correos where para = 'peluqueria@demo.petsuite.space' and asunto = 'Pago recibido: plan Plata'"), 'llega el correo de pago recibido')
+    await estado(404, handle('POST', `/pymes/${pymeDemo.id}/pagos/${r.pago_id}/mercadopago/simular`, undefined, demo))
+
+    // Con el token de Mercado Pago, la página simulada deja de existir también para las cuentas de demostración.
+    const r2 = await handle('POST', `/pymes/${pymeDemo.id}/suscripcion`, { plan_id: plata.id, canal: 'mercadopago' }, demo)
+    process.env.MP_ACCESS_TOKEN = 'TEST-123'
+    await estado(403, handle('POST', `/pymes/${pymeDemo.id}/pagos/${r2.pago_id}/mercadopago/simular`, undefined, demo))
+    assert.equal((await fila('select estado from pagos where id = $1', [r2.pago_id])).estado, 'pendiente')
+  } finally {
+    delete process.env.MP_ACCESS_TOKEN
+    await database.close()
   }
 })

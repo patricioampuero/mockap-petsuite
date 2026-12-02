@@ -18,6 +18,8 @@ const values = new Map()
 globalThis.localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }
 // La demo (mock) simula Orcob; el API solo con esta variable. La versión real sin Orcob se prueba en pagos.test.mjs.
 process.env.ORCOB_SIMULADO = '1'
+// En la demo todas las cuentas pagan Mercado Pago en la página simulada; el API lo hace igual para comparar.
+process.env.MP_SIMULADO = '1'
 
 const mock = await import('../../src/mock/server.ts')
 const mockDb = await import('../../src/mock/db.ts')
@@ -493,14 +495,25 @@ test('directorio y Pymes: perfil, consultas, catálogo, métricas, suscripción,
     await call('POST', `/pymes/${pelu}/pagos/${cobro.pago_id}/orcob-confirmado`, undefined, 'peluqueria')
     await call('POST', `/pymes/${pelu}/pagos/${cobro.pago_id}/orcob-confirmado`, undefined, 'peluqueria')
     await call('GET', `/pymes/${pelu}/suscripcion`, undefined, 'peluqueria')
-    // Mercado Pago sin MP_ACCESS_TOKEN (y en la demo): no se ofrece y sus rutas responden igual en ambos backends.
-    // El flujo con Mercado Pago se prueba contra un Mercado Pago simulado en mercadopago.test.mjs.
+    // Mercado Pago sin MP_ACCESS_TOKEN: la página de pago simulada (en la demo, para todas las cuentas). El flujo con
+    // Mercado Pago de verdad se prueba contra un Mercado Pago simulado en mercadopago.test.mjs.
     await call('GET', '/pagos/medios')
     await call('POST', `/pymes/${shop}/suscripcion`, { plan_id: 3, canal: 'mercadopago' }, 'tienda')
     await call('POST', `/pymes/${pelu}/pagos/${cobro.pago_id}/mercadopago`, undefined, 'peluqueria')
     await call('POST', `/pymes/${pelu}/pagos/${cobro.pago_id}/mercadopago`, undefined, 'tutor')
     await call('POST', `/pymes/${pelu}/pagos/${cobro.pago_id}/mercadopago/verificar`, undefined, 'peluqueria')
     await call('POST', '/pagos/mercadopago/webhook?data.id=123&type=payment', { type: 'payment', data: { id: '123' } })
+    // El pago simulado: abrirlo, volver a abrirlo, reemplazarlo por otro plan y pagarlo. Queda confirmado una sola vez.
+    const { data: mp } = await call('POST', `/pymes/${pelu}/suscripcion`, { plan_id: 3, canal: 'mercadopago' }, 'peluqueria')
+    await call('POST', `/pymes/${pelu}/pagos/${mp.pago_id}/mercadopago`, undefined, 'peluqueria')
+    await call('POST', `/pymes/${pelu}/pagos/${mp.pago_id}/mercadopago/verificar`, undefined, 'peluqueria')
+    const { data: mp2 } = await call('POST', `/pymes/${pelu}/suscripcion`, { plan_id: 4, canal: 'mercadopago' }, 'peluqueria')
+    await call('POST', `/pymes/${pelu}/pagos/${mp.pago_id}/mercadopago/simular`, undefined, 'peluqueria')
+    await call('POST', `/pymes/${pelu}/pagos/${mp2.pago_id}/mercadopago/simular`, undefined, 'tutor')
+    await call('POST', `/pymes/${pelu}/pagos/${mp2.pago_id}/mercadopago/simular`, undefined, 'peluqueria')
+    await call('POST', `/pymes/${pelu}/pagos/${mp2.pago_id}/mercadopago/simular`, undefined, 'peluqueria')
+    await call('POST', `/pymes/${pelu}/pagos/${mp2.pago_id}/mercadopago/verificar`, undefined, 'peluqueria')
+    await call('GET', `/pymes/${pelu}/suscripcion`, undefined, 'peluqueria')
     await call('GET', '/pymes/mias', undefined, 'peluqueria')
     await call('GET', '/pymes/mias', undefined, 'tienda')
 
@@ -511,7 +524,7 @@ test('directorio y Pymes: perfil, consultas, catálogo, métricas, suscripción,
     await call('POST', '/pymes', { ...alta, rut_empresa: '123' }, 'nueva')
     await call('POST', '/pymes', { ...alta, comuna_id: 99 }, 'nueva')
     await call('POST', '/pymes', { ...alta, plan_id: 9 }, 'nueva')
-    await call('POST', '/pymes', { ...alta, plan_id: 3, canal_pago: 'mercadopago' }, 'nueva')
+    await call('POST', '/pymes', { ...alta, rut_empresa: '76555666-1', plan_id: 3, canal_pago: 'mercadopago' }, 'nueva')
     await call('POST', '/pymes', { ...alta, rut_empresa: '76333444-5' }, 'nueva')
     const { data: gateria } = await call('POST', '/pymes', { ...alta, plan_id: 3, canal_pago: 'orcob' }, 'nueva')
     await call('POST', '/pymes', alta, 'tutor')

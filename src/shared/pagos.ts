@@ -24,6 +24,16 @@ export const PAGO_ANTERIOR_RECIBIDO = 'Ya recibimos el pago de tu solicitud ante
 /** Dirección a la que vuelve la persona después de pagar en Mercado Pago (Mercado Pago le agrega el resultado). */
 export const retornoMercadoPago = (app: string) => `${app.replace(/\/?$/, '/')}?pago=mercadopago`
 
+// ---------- Mercado Pago simulado ----------
+// Sin MP_ACCESS_TOKEN, las cuentas de demostración (@demo.petsuite.space), la demo de GitHub Pages y las pruebas
+// (MP_SIMULADO=1) pagan en una página de pago simulada dentro de PetSuite. No se cobra dinero y el plan se activa
+// igual que cuando Mercado Pago confirma un pago. Una cuenta real nunca puede usarla.
+export const SOLO_DEMO_SIMULA_MP = 'El pago simulado solo existe en las cuentas de demostración'
+/** Referencia que queda en el pago simulado (en la app se muestra como «operación SIMULADO»). */
+export const REFERENCIA_PAGO_SIMULADO = 'MP-SIMULADO'
+/** Página de pago simulada (relativa, para no perder la sesión de la pestaña). */
+export const urlPagoSimulado = (pagoId: string) => `#pago-simulado/${pagoId}`
+
 const pesos = (monto: number) => `$${monto.toLocaleString('es-CL')}`
 
 /** Correo a la Pyme cuando Mercado Pago confirma el pago. */

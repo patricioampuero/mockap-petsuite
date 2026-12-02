@@ -10,7 +10,7 @@ import { DIAS_GRACIA, DIAS_PERIODO, PLANES, PLAN_GRATIS, dentroDelLimite, etique
 import { PERMISOS_ADMIN, PERMISOS_ASESOR, PERMISOS_DUENO, type ModuloPyme } from '../shared/permissions'
 import { crearCobro } from './orcob'
 import { avisarAsesores, baseApp, emitirToken, enviarCorreo, registerSuiteRoutes, segundosDesdeEnvio, usarToken } from './suite'
-import { avisoSolicitud, correoSolicitudPlan, MERCADO_PAGO_NO_DISPONIBLE, PAGO_LO_CONFIRMA_MP } from '../shared/pagos'
+import { avisoSolicitud, correoPagoMercadoPago, correoSolicitudPlan, PAGO_LO_CONFIRMA_MP, REFERENCIA_PAGO_SIMULADO, SIN_PAGO_MP, urlPagoSimulado } from '../shared/pagos'
 import { CLAVE_ACTUAL_INCORRECTA, CORREO_SIN_CONFIRMAR, SEGUNDOS_ENTRE_ENVIOS, cambiarClaveSchema, correoRestablecer, correoVerificacion, perfilSchema } from '../shared/cuentas'
 import { correoAvisoQr } from '../shared/avisos'
 import { CONSULTAS_NO_DISPONIBLES, FICHA_PUBLICA_SIN_DUENO } from '../shared/fichas'
@@ -651,8 +651,7 @@ on('POST', '/pymes', req => {
   const plan = PLANES.find(p => p.id === d.plan_id)
   if (!plan) return fail(400, 'Plan no disponible')
   if (!db.comunas.some(c => c.id === d.comuna_id)) return fail(400, 'Comuna no válida')
-  // La demo no cobra: Mercado Pago solo existe en la versión real, con MP_ACCESS_TOKEN en el API.
-  if (plan.precio_mensual_clp > 0 && d.canal_pago === 'mercadopago') return fail(422, MERCADO_PAGO_NO_DISPONIBLE)
+  // La demo no cobra: Mercado Pago se paga en la página simulada (src/shared/pagos.ts), igual que una cuenta de demostración.
   const p: Pyme = {
     id: uid(), propietario_id: u.id, nombre_comercial: d.nombre_comercial, rut_empresa: d.rut_empresa, rubro: d.rubro, descripcion: d.descripcion ?? null, comuna_id: d.comuna_id,
     direccion: d.direccion ?? null, latitud: d.latitud != null ? String(d.latitud) : null, longitud: d.longitud != null ? String(d.longitud) : null,
@@ -661,7 +660,7 @@ on('POST', '/pymes', req => {
   db.pymes.push(p)
   // Gratis no genera cobro: la Pyme queda en plan Gratis al aprobarse. Un plan pagado espera la verificación del pago.
   // En la demo Orcob está simulado; el API real lo rechaza (src/shared/pagos.ts).
-  const cobro = plan.precio_mensual_clp > 0 ? registrarPago(p, plan, dayOffset(0), d.canal_pago, d.referencia_pago || null) : null
+  const cobro = plan.precio_mensual_clp > 0 ? registrarPago(p, plan, dayOffset(0), d.canal_pago, d.canal_pago === 'transferencia' ? d.referencia_pago || null : null) : null
   // El equipo revisa la solicitud; la Pyme recibe cómo pagar si eligió un plan por transferencia.
   const aviso = avisoSolicitud('alta', p.nombre_comercial, p.rut_empresa, comunaNombre(p.comuna_id), plan.nombre, plan.precio_mensual_clp, d.canal_pago, cobro?.canal === 'transferencia' ? cobro.referencia : null)
   avisarAsesores(aviso.asunto, aviso.cuerpo)
@@ -669,7 +668,7 @@ on('POST', '/pymes', req => {
     const c = correoSolicitudPlan(p.nombre_comercial, plan.nombre, plan.precio_mensual_clp, !!cobro.referencia)
     enviarCorreo(u.correo, c.asunto, c.cuerpo, 'cobranza')
   }
-  return { id: p.id, estado_verificacion: p.estado_verificacion, codigo_orcob: cobro?.codigo_orcob ?? null, pago_url: null }
+  return { id: p.id, estado_verificacion: p.estado_verificacion, codigo_orcob: cobro?.codigo_orcob ?? null, pago_url: cobro?.canal === 'mercadopago' ? urlPagoSimulado(cobro.id) : null }
 })
 
 // Crea el periodo pendiente y su pago. Por Orcob se emite un código de recaudación; por transferencia se registra la referencia.
@@ -915,29 +914,63 @@ on('POST', '/pymes/:id/suscripcion', req => {
     // Opcional: la Pyme puede pedir el plan y transferir después de recibir los datos; el asesor confirma el pago.
     referencia_pago: z.string().trim().max(60).optional(),
   }), req.body)
-  if (d.canal === 'mercadopago') return fail(422, MERCADO_PAGO_NO_DISPONIBLE)
   if (p.estado_verificacion !== 'aprobada') return fail(422, 'Tu negocio debe estar verificado para renovar o cambiar de plan')
-  if (pagoPendiente(p.id)) return fail(409, 'Ya tienes una solicitud de pago en revisión')
+  const anterior = pagoPendiente(p.id)
+  // Un pago simulado con Mercado Pago que no se completó se reemplaza por la nueva solicitud (igual que en el API).
+  if (anterior?.canal === 'mercadopago') {
+    anterior.estado = 'rechazado'
+    const s = db.suscripciones.find(x => x.id === anterior.suscripcion_id && x.estado === 'pendiente')
+    if (s) s.estado = 'cancelada'
+  } else if (anterior) return fail(409, 'Ya tienes una solicitud de pago en revisión')
   const plan = PLANES.find(x => x.id === d.plan_id)
   if (!plan) return fail(400, 'Plan no disponible')
   if (plan.precio_mensual_clp === 0) return fail(422, 'El plan Gratis no requiere pago: rige automáticamente cuando termina tu periodo pagado')
   const actual = db.suscripciones.filter(s => s.pyme_id === p.id && s.estado === 'activa').sort((a, b) => b.fin.localeCompare(a.fin))[0]
   const inicio = actual && actual.fin > dayOffset(0) ? actual.fin : dayOffset(0)
   const r = registrarPago(p, plan, inicio, d.canal, d.canal === 'transferencia' ? d.referencia_pago || null : null)
-  const aviso = avisoSolicitud('plan', p.nombre_comercial, p.rut_empresa, '', plan.nombre, plan.precio_mensual_clp, d.canal, d.canal === 'transferencia' ? r.referencia : null)
-  avisarAsesores(aviso.asunto, aviso.cuerpo)
+  // Mercado Pago se confirma solo: el equipo no tiene nada que revisar.
+  if (d.canal !== 'mercadopago') {
+    const aviso = avisoSolicitud('plan', p.nombre_comercial, p.rut_empresa, '', plan.nombre, plan.precio_mensual_clp, d.canal, d.canal === 'transferencia' ? r.referencia : null)
+    avisarAsesores(aviso.asunto, aviso.cuerpo)
+  }
   if (d.canal === 'transferencia') {
     const c = correoSolicitudPlan(p.nombre_comercial, plan.nombre, plan.precio_mensual_clp, !!r.referencia)
     enviarCorreo(db.usuarios.find(x => x.id === p.propietario_id)?.correo ?? '', c.asunto, c.cuerpo, 'cobranza')
   }
-  return { id: r.suscripcion.id, inicio: r.suscripcion.inicio, fin: r.suscripcion.fin, pago_id: r.id, codigo_orcob: r.codigo_orcob, pago_url: null }
+  return { id: r.suscripcion.id, inicio: r.suscripcion.inicio, fin: r.suscripcion.fin, pago_id: r.id, codigo_orcob: r.codigo_orcob, pago_url: d.canal === 'mercadopago' ? urlPagoSimulado(r.id) : null }
 })
 
-// Mercado Pago: en la demo no está disponible (mismas respuestas que el API sin MP_ACCESS_TOKEN).
-on('GET', '/pagos/medios', () => ({ transferencia: true, mercadopago: false }))
+// Mercado Pago en la demo: siempre la página simulada (como una cuenta de demostración del API sin MP_ACCESS_TOKEN).
+on('GET', '/pagos/medios', () => ({ transferencia: true, mercadopago: true, simulado: true }))
 on('POST', '/pagos/mercadopago/webhook', () => ({ ok: true }))
-on('POST', '/pymes/:id/pagos/:pagoId/mercadopago/verificar', req => { miPyme(req, 'suscripcion'); return fail(422, MERCADO_PAGO_NO_DISPONIBLE) })
-on('POST', '/pymes/:id/pagos/:pagoId/mercadopago', req => { miPyme(req, 'suscripcion'); return fail(422, MERCADO_PAGO_NO_DISPONIBLE) })
+const pagoMpDe = (p: Pyme, pagoId: string, soloPendiente: boolean) => {
+  const pago = db.pagos.find(x => x.id === pagoId && x.canal === 'mercadopago' && (!soloPendiente || x.estado === 'pendiente'))
+  const s = pago && db.suscripciones.find(x => x.id === pago.suscripcion_id && x.pyme_id === p.id)
+  return pago && s ? { pago, s } : null
+}
+on('POST', '/pymes/:id/pagos/:pagoId/mercadopago/verificar', req => {
+  const p = miPyme(req, 'suscripcion')
+  const r = pagoMpDe(p, req.params.pagoId, false)
+  if (!r) return fail(404, SIN_PAGO_MP)
+  return { estado: r.pago.estado, inicio: r.s.inicio, fin: r.s.fin }
+})
+on('POST', '/pymes/:id/pagos/:pagoId/mercadopago', req => {
+  const p = miPyme(req, 'suscripcion')
+  const r = pagoMpDe(p, req.params.pagoId, true)
+  if (!r) return fail(404, SIN_PAGO_MP)
+  return { url: urlPagoSimulado(r.pago.id) }
+})
+// «Pagar» en la página simulada: el pago queda confirmado y el plan se activa igual que con Mercado Pago.
+on('POST', '/pymes/:id/pagos/:pagoId/mercadopago/simular', req => {
+  const p = miPyme(req, 'suscripcion')
+  const r = pagoMpDe(p, req.params.pagoId, true)
+  if (!r) return fail(404, SIN_PAGO_MP)
+  activarPeriodo(p, r.s)
+  Object.assign(r.pago, { estado: 'confirmado', referencia: REFERENCIA_PAGO_SIMULADO, pagado_en: now() })
+  const c = correoPagoMercadoPago(planPorId(r.s.plan_id).nombre, r.pago.monto_clp, r.s.inicio, r.s.fin, p.estado_verificacion !== 'aprobada')
+  enviarCorreo(db.usuarios.find(u => u.id === p.propietario_id)?.correo ?? '', c.asunto, c.cuerpo, 'aprobacion')
+  return { estado: r.pago.estado, inicio: r.s.inicio, fin: r.s.fin }
+})
 
 // Demostración del aviso (webhook) de Orcob: confirma el pago y activa el periodo sin intervención del asesor.
 on('POST', '/pymes/:id/pagos/:pagoId/orcob-confirmado', req => {

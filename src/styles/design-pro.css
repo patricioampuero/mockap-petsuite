@@ -1124,3 +1124,30 @@ body:has(.modal-backdrop, .sidebar.is-open) .msn-dock { display: none; }
   .msn-ventana.is-minimizada { position: fixed; right: 12px; bottom: 12px; left: 12px; width: auto; border-bottom: 1px solid var(--color-border-subtle); border-radius: 14px; }
   .msn-panel { height: calc(100dvh - 230px); }
 }
+
+/* ---------- Página de pago simulada (Mercado Pago sin token, cuentas de demostración) ---------- */
+.pago-simulado-pagina { display: grid; place-items: center; min-height: 100dvh; padding: 24px 16px; background: var(--color-bg-page-adjusted); }
+.pago-simulado-tarjeta { display: grid; gap: 16px; width: min(460px, 100%); padding: 24px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xl); background: var(--color-bg-surface-adjusted); box-shadow: var(--shadow-card); }
+.pago-simulado-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.pago-simulado-marca { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text-primary); font: 700 1rem var(--font-display); }
+.pago-simulado-marca svg { color: var(--color-accent-solid); }
+.pago-simulado-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-pill); background: var(--color-warm-soft); color: var(--color-warm-strong); font-size: 0.78rem; font-weight: 700; }
+[data-mode="dark"] .pago-simulado-chip { color: var(--color-warm); }
+.pago-simulado-aviso { margin: 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-bg-subtle); color: var(--color-text-secondary); font-size: 0.86rem; line-height: 1.45; }
+.pago-simulado-titulo { margin: 4px 0 0; font-size: 1.35rem; }
+.pago-simulado-resumen { display: grid; gap: 0; margin: 0; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); }
+.pago-simulado-resumen > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--color-border-subtle); }
+.pago-simulado-resumen > div:last-child { border-bottom: 0; }
+.pago-simulado-resumen dt { color: var(--color-text-muted); font-size: 0.84rem; }
+.pago-simulado-resumen dd { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--color-text-primary); font-weight: 600; text-align: end; }
+.pago-simulado-resumen .es-total dd { font: 800 1.35rem var(--font-display); }
+.pago-simulado-logo { display: inline-grid; place-items: center; }
+.pago-simulado-acciones { display: grid; gap: 10px; }
+.pago-simulado-acciones button { width: 100%; min-height: 46px; }
+.pago-simulado-acciones p { margin: 0; text-align: center; }
+.pago-simulado-resultado { display: grid; justify-items: center; gap: 10px; padding: 12px 0 4px; text-align: center; }
+.pago-simulado-resultado h1 { margin: 0; font-size: 1.4rem; }
+.pago-simulado-resultado p { margin: 0; color: var(--color-text-secondary); }
+.pago-simulado-resultado.es-aprobado svg { color: var(--color-status-success); }
+.pago-simulado-resultado.es-rechazado svg { color: var(--tone-danger); }
+.pago-simulado-resultado .pago-simulado-acciones { width: 100%; }

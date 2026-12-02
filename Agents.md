@@ -85,7 +85,7 @@ PetSuite dejó de ser solo una demostración. La demo, con el mock y la clave `p
 - Reenviar la confirmación y recuperar la contraseña responden lo mismo exista o no la cuenta.
 - Los textos, plazos y mensajes de las cuentas están en `src/shared/cuentas.ts`, compartido por el mock, el API y el frontend.
 - Los botones de cuentas de prueba y «Datos de demostración» solo aparecen en la demo (`modoDemo`, sin `VITE_API_URL`).
-- Orcob está simulado: solo funciona en la demo y en el API con `ORCOB_SIMULADO=1` (pruebas). En la versión real los planes se pagan con Mercado Pago (con `MP_ACCESS_TOKEN` en Vercel; se confirma solo, al volver a consultar el pago a Mercado Pago) o por transferencia, que confirma un asesor; los datos de la cuenta van en `DATOS_TRANSFERENCIA` (`src/shared/pagos.ts`). Mercado Pago no existe en la demo.
+- Orcob está simulado: solo funciona en la demo y en el API con `ORCOB_SIMULADO=1` (pruebas). En la versión real los planes se pagan con Mercado Pago (con `MP_ACCESS_TOKEN` en Vercel; se confirma solo, al volver a consultar el pago a Mercado Pago) o por transferencia, que confirma un asesor; los datos de la cuenta van en `DATOS_TRANSFERENCIA` (`src/shared/pagos.ts`). Sin `MP_ACCESS_TOKEN`, la demo y las cuentas `@demo.petsuite.space` pagan en la página simulada `#pago-simulado/<pago>`; el API decide en el servidor quién puede simular y una cuenta real nunca puede.
 
 ### Verificación antes de terminar
 
@@ -1409,3 +1409,34 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
     - El correo a Pedro trae el enlace y la página `#hallazgo` muestra el chat cerrado.
     - Ana chatea con Huellitas en una ventana flotante. En el directorio, el modal se cierra y la ventana se abre y se minimiza.
     - Sin errores de JavaScript ni desbordamiento horizontal.
+
+## 2026-12-02
+
+### Mercado Pago simulado para las cuentas de demostración
+
+- Fecha: 2026-12-02.
+- Rama: `patricioampuero/mercado-pago-simulado`, creada desde `origin/main`.
+- Archivos agregados: `src/modules/business/pago-simulado.tsx`.
+- Archivos modificados:
+  - API: `backend/api/mercadopago.ts` y `backend/api/pymes.ts`.
+  - Mock: `src/mock/server.ts`.
+  - Compartidos: `src/shared/pagos.ts`.
+  - Interfaz: `src/App.tsx`, `src/modules/business/business.tsx` y `src/styles/design-pro.css`.
+  - Pruebas: `backend/api/paridad.test.mjs` y `backend/api/mercadopago.test.mjs`.
+  - Otros: `AGENTS.md`.
+- Cambio realizado:
+  - **Quién lo ve.** Sin `MP_ACCESS_TOKEN`, las Pymes cuyo dueño es una cuenta de demostración (`@demo.petsuite.space`) y todas las de la demo de GitHub Pages ven «Mercado Pago (simulado: no se cobra dinero)» en el alta y en Suscripción. Las cuentas reales siguen viendo solo transferencia. Con el token configurado, todas usan Mercado Pago de verdad y la simulación deja de existir.
+  - **La página.** «Ir a pagar» abre `#pago-simulado/<pago>`, marcada como simulación, con el comercio, el plan, el negocio, el total y una tarjeta de prueba. Tiene tres acciones:
+    - «Pagar» confirma el pago con `POST /pymes/:id/pagos/:pagoId/mercadopago/simular`. Usa la misma función que un pago aprobado por Mercado Pago (`aplicarPagoMp`): monto exacto en CLP, activación del plan, referencia `MP-SIMULADO` y correo de pago recibido.
+    - «Simular un pago rechazado» deja la solicitud pendiente, como un rechazo real.
+    - «Volver sin pagar».
+    Después vuelve a Suscripción con `?pago=mercadopago`, igual que desde Mercado Pago.
+  - **Seguridad.** El API decide en el servidor si se puede simular, mirando el dueño del negocio. Una cuenta real que llama a la ruta recibe 403, y no puede elegir Mercado Pago sin token (422). `GET /pagos/medios` responde según la sesión (`simulado: true` solo para cuentas de demostración). `MP_SIMULADO=1` abre la simulación a todas las cuentas y solo lo usan las pruebas, para comparar el API con la demo.
+  - **Mock.** La demo implementa las mismas rutas: alta y cambio de plan con Mercado Pago, reemplazo de un pago sin completar, reintento, verificación y simulación.
+- Motivo: el usuario pidió el botón de Mercado Pago para las Pymes para poder simularlo, mientras Vercel no tenga la clave de la aplicación de Mercado Pago.
+- Base real: sin migraciones.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 62 de 62 y `git diff --check` correcto.
+  - `mercadopago.test.mjs` suma una prueba sin token: los medios según quién pregunta, una cuenta común que recibe 422 al elegir Mercado Pago, y una cuenta de demostración que abre la página, paga, recibe el correo y no puede pagar dos veces. Con token, la simulación responde 403.
+  - La paridad suma el pago simulado en ambos backends: abrirlo, reabrirlo, reemplazarlo por otro plan, pagarlo una vez y verificarlo. Incluye un pago reemplazado (404) y una cuenta sin el negocio.
+  - Revisión con Chromium sobre la build de Pages (mock), a 1366 px en claro y a 390 px en oscuro: la peluquería elige Plata con Mercado Pago, entra a la página simulada, simula un rechazo, reintenta, paga y vuelve a Suscripción con «Mercado Pago confirmó tu pago» y «operación SIMULADO» en el historial. Sin errores de JavaScript ni desbordamiento horizontal.

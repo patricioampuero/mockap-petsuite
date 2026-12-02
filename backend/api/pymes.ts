@@ -11,7 +11,7 @@ import { CONSULTAS_NO_DISPONIBLES } from '../../src/shared/fichas'
 import { documentosDe } from './documentos'
 import { DIAS_EVENTOS_CAMPANAS, kpisNegocio, type EventoKpi } from '../../src/shared/kpis'
 import { avisoSolicitud, correoSolicitudPlan, MERCADO_PAGO_NO_DISPONIBLE, ORCOB_NO_DISPONIBLE, PAGO_ANTERIOR_RECIBIDO, SOLO_ORCOB_CONFIRMA, type CanalPago } from '../../src/shared/pagos'
-import { crearPreferencia, mercadoPagoDisponible, verificarPagoMp } from './mercadopago'
+import { crearPreferencia, mercadoPagoDisponible, mpSimuladoPara, mpSimuladoParaCorreo, urlPagoSimulado, verificarPagoMp } from './mercadopago'
 import { fotoPropia, liberarImagen } from './imagenes'
 import {
   cargarVitrina, EN_VITRINA, estadoPlanDe, exigirCupo, ITEM, itemDe, itemsPublicosDe, miPyme, ofertaVigente, permisosEnPyme, planDe, PYME, pymeResumen, pymeResumenDe,
@@ -79,7 +79,7 @@ on('POST', '/pymes', async req => {
   const comunas = await comunasDe(req.sql)
   if (!comunas.has(d.comuna_id)) return fail(400, 'Comuna no válida')
   if (plan.precio_mensual_clp > 0 && d.canal_pago === 'orcob' && !orcobDisponible()) return fail(422, ORCOB_NO_DISPONIBLE)
-  if (plan.precio_mensual_clp > 0 && d.canal_pago === 'mercadopago' && !mercadoPagoDisponible()) return fail(422, MERCADO_PAGO_NO_DISPONIBLE)
+  if (plan.precio_mensual_clp > 0 && d.canal_pago === 'mercadopago' && !mercadoPagoDisponible() && !mpSimuladoParaCorreo(u.correo)) return fail(422, MERCADO_PAGO_NO_DISPONIBLE)
   const p: Pyme = {
     id: uid(), propietario_id: u.id, nombre_comercial: d.nombre_comercial, rut_empresa: d.rut_empresa, rubro: d.rubro, descripcion: d.descripcion ?? null, comuna_id: d.comuna_id,
     direccion: d.direccion ?? null, latitud: d.latitud != null ? String(d.latitud) : null, longitud: d.longitud != null ? String(d.longitud) : null,
@@ -103,6 +103,8 @@ on('POST', '/pymes', async req => {
 })
 
 async function abrirPagoMp(sql: Sql, pagoId: string, p: Pyme, plan: Plan, correo: string) {
+  // Sin token, quien llega aquí es una cuenta de demostración: paga en la página simulada de PetSuite.
+  if (!mercadoPagoDisponible()) return urlPagoSimulado(pagoId)
   const pref = await crearPreferencia(pagoId, plan, plan.precio_mensual_clp, p.nombre_comercial, correo)
   await sql('update pagos set referencia = $2 where id = $1', [pagoId, pref.preferencia])
   return pref.url
@@ -366,13 +368,15 @@ on('POST', '/pymes/:id/suscripcion', async req => {
     referencia_pago: z.string().trim().max(60).optional(),
   }), req.body)
   if (d.canal === 'orcob' && !orcobDisponible()) return fail(422, ORCOB_NO_DISPONIBLE)
-  if (d.canal === 'mercadopago' && !mercadoPagoDisponible()) return fail(422, MERCADO_PAGO_NO_DISPONIBLE)
+  const simulado = await mpSimuladoPara(req.sql, p)
+  if (d.canal === 'mercadopago' && !mercadoPagoDisponible() && !simulado) return fail(422, MERCADO_PAGO_NO_DISPONIBLE)
   if (p.estado_verificacion !== 'aprobada') return fail(422, 'Tu negocio debe estar verificado para renovar o cambiar de plan')
   const anterior = await pagoPendiente(req.sql, p.id)
   // Un pago con Mercado Pago que no se completó se reemplaza por la nueva solicitud, salvo que ya se haya pagado.
-  if (anterior?.canal === 'mercadopago' && mercadoPagoDisponible()) {
+  if (anterior?.canal === 'mercadopago' && (mercadoPagoDisponible() || simulado)) {
     // Si ya estaba pagado se confirma y se responde con éxito: un error desharía la confirmación (la ruta es una transacción).
-    if (await verificarPagoMp(req.sql, anterior.id)) {
+    // Un pago simulado nunca queda pagado y pendiente a la vez: se aprueba al instante.
+    if (mercadoPagoDisponible() && await verificarPagoMp(req.sql, anterior.id)) {
       const s = (await una<Suscripcion>(req.sql, 'select * from suscripciones where id = $1', [anterior.suscripcion_id]))!
       return { id: s.id, inicio: s.inicio, fin: s.fin, pago_id: anterior.id, codigo_orcob: null, pago_url: null, aviso: PAGO_ANTERIOR_RECIBIDO }
     }

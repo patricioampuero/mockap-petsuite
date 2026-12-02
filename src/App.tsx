@@ -6,6 +6,7 @@ import { Login } from './modules/auth/Login'
 import { ResetPassword, VerifyEmail } from './modules/auth/AccountLinks'
 import { EmergencyView, TutorArea } from './modules/tutor/tutor'
 import { BusinessArea, marcarRetornoMercadoPago } from './modules/business/business'
+import { PagoSimulado } from './modules/business/pago-simulado'
 import { ClinicalArea } from './modules/clinical/clinical'
 import { AdminArea } from './modules/admin/admin'
 import { AdoptionCatalog, OngArea } from './modules/ong/adoption'
@@ -195,6 +196,8 @@ function App() {
   if (hash.startsWith('#restablecer/')) return <ResetPassword token={hash.slice(13)} onDone={logout} onExit={leaveLink} />
   // Sin sesión, la raíz es la landing; el ingreso y el registro tienen su propia dirección.
   if (!user) return hash.startsWith('#ingresar') || hash.startsWith('#registro') ? <Login key={hash} initialMode={hash.startsWith('#registro') ? 'register' : 'login'} onLogin={enter} /> : <Landing />
+  // Página de pago simulada (Mercado Pago sin token, solo cuentas de demostración): requiere la sesión de la Pyme.
+  if (hash.startsWith('#pago-simulado/')) return <PagoSimulado pagoId={hash.slice(15)} />
   // El nombre y la comuna guardados en Configuración se reflejan de inmediato en la barra y el menú.
   const perfilActualizado = (nombre: string, comunaId: number | null) => { const next = { ...user, nombre, comunaId }; setSession(next); setUser(next) }
   const menu = menuVisible(roleMenus[user.rol], user.permisos)

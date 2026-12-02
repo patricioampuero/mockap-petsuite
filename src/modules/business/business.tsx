@@ -51,7 +51,8 @@ const comparar = (actual: number, previo: number) => {
 
 // ---------- Mercado Pago ----------
 // Con MP_ACCESS_TOKEN en el API, los planes se pagan en Mercado Pago y se activan solos al confirmarse el pago.
-type Medios = { transferencia: boolean; mercadopago: boolean }
+// simulado: sin MP_ACCESS_TOKEN, las cuentas de demostración (y la demo) pagan en la página simulada de PetSuite.
+type Medios = { transferencia: boolean; mercadopago: boolean; simulado?: boolean }
 const RETORNO_MP = 'petsuite-retorno-mp'
 const canalTexto: Record<string, string> = { transferencia: 'transferencia', orcob: 'Orcob', mercadopago: 'Mercado Pago' }
 
@@ -73,9 +74,12 @@ function useMedios() {
   return medios
 }
 
-function PagoMercadoPago({ monto, alta }: { monto: number; alta?: boolean }) {
-  return <div className="payment-instructions"><strong>Pago con Mercado Pago</strong><ul><li>Monto: {clp(monto)} por 30 días.</li><li>Al enviar, te llevamos a Mercado Pago para pagar con tarjeta de crédito, débito o tu saldo.</li><li>{alta ? 'Tu plan comienza cuando un asesor verifica tu negocio.' : 'El plan se activa solo apenas Mercado Pago confirma el pago.'}</li></ul></div>
+function PagoMercadoPago({ monto, alta, simulado }: { monto: number; alta?: boolean; simulado?: boolean }) {
+  return <div className="payment-instructions"><strong>Pago con Mercado Pago{simulado ? ' (simulado)' : ''}</strong><ul><li>Monto: {clp(monto)} por 30 días.</li>
+    <li>{simulado ? 'Es una simulación para la demostración: se abre una página de pago de prueba y no se cobra dinero real.' : 'Al enviar, te llevamos a Mercado Pago para pagar con tarjeta de crédito, débito o tu saldo.'}</li>
+    <li>{alta ? 'Tu plan comienza cuando un asesor verifica tu negocio.' : simulado ? 'Al aprobar el pago, el plan se activa solo, igual que con Mercado Pago.' : 'El plan se activa solo apenas Mercado Pago confirma el pago.'}</li></ul></div>
 }
+const opcionMercadoPago = (m: Medios) => m.simulado ? 'Mercado Pago (simulado: no se cobra dinero)' : 'Mercado Pago: tarjeta o saldo (se activa al pagar)'
 
 // Carga la Pyme del usuario. Si no tiene, ofrece el alta (UC-12).
 export function usePyme() {
@@ -131,11 +135,11 @@ export function RegisterPyme({ onDone }: { onDone: () => void }) {
       <label>WhatsApp<input {...fieldProps('whatsapp')} value={form.whatsapp} onChange={e => set('whatsapp', e.target.value)} placeholder="56912345678" /></label>
       <label>Latitud (mapa, opcional)<input {...fieldProps('latitud')} value={form.latitud} onChange={e => set('latitud', e.target.value)} placeholder="-40.5735" /></label>
       <label>Longitud (mapa, opcional)<input {...fieldProps('longitud')} value={form.longitud} onChange={e => set('longitud', e.target.value)} placeholder="-73.1335" /></label>
-      {plan.precio_mensual_clp > 0 && <>{(modoDemo || medios.mercadopago) && <label>Forma de pago<select value={form.canal_pago} onChange={e => set('canal_pago', e.target.value)}>{medios.mercadopago && <option value="mercadopago">Mercado Pago: tarjeta o saldo (se confirma solo)</option>}<option value="transferencia">Transferencia (la verifica un asesor)</option>{modoDemo && <option value="orcob">Código de recaudación Orcob (demo)</option>}</select></label>}
+      {plan.precio_mensual_clp > 0 && <>{(modoDemo || medios.mercadopago) && <label>Forma de pago<select value={form.canal_pago} onChange={e => set('canal_pago', e.target.value)}>{medios.mercadopago && <option value="mercadopago">{opcionMercadoPago(medios)}</option>}<option value="transferencia">Transferencia (la verifica un asesor)</option>{modoDemo && <option value="orcob">Código de recaudación Orcob (demo)</option>}</select></label>}
         {form.canal_pago === 'transferencia' && <label>Referencia de la transferencia (opcional)<input {...fieldProps('referencia_pago')} value={form.referencia_pago} onChange={e => set('referencia_pago', e.target.value)} placeholder="Si ya transferiste: N.º o glosa" /></label>}</>}
     </div>
       {plan.precio_mensual_clp > 0 && form.canal_pago === 'transferencia' && <PagoTransferencia monto={plan.precio_mensual_clp} negocio={form.nombre_comercial.trim() || 'tu negocio'} />}
-      {plan.precio_mensual_clp > 0 && form.canal_pago === 'mercadopago' && <PagoMercadoPago monto={plan.precio_mensual_clp} alta />}
+      {plan.precio_mensual_clp > 0 && form.canal_pago === 'mercadopago' && <PagoMercadoPago monto={plan.precio_mensual_clp} alta simulado={medios.simulado} />}
       <label className="composer-label">Descripción<textarea {...fieldProps('descripcion')} rows={3} maxLength={1000} value={form.descripcion} onChange={e => set('descripcion', e.target.value)} /></label>
       {error && <div className="form-error" id={errorField ? 'register-field-error' : undefined} role={errorField ? undefined : 'alert'}>{error}</div>}<div className="settings-actions"><span className="muted">Plan {plan.nombre}{plan.precio_mensual_clp ? ` · ${clp(plan.precio_mensual_clp)}/mes` : ''}</span><button className="primary" disabled={busy}>{busy ? 'Enviando...' : plan.precio_mensual_clp > 0 && form.canal_pago === 'mercadopago' ? 'Enviar e ir a pagar' : 'Enviar para verificación'}</button></div></form></section>
 }
@@ -373,7 +377,7 @@ function Subscription({ pyme, onChange }: { pyme: MiPyme; onChange: () => Promis
     } catch (e) { setError(errorText(e)); setYendo(false) }
   }
   const simularOrcob = async (pago: Pago) => { setError(''); try { await api(`/pymes/${pyme.id}/pagos/${pago.id}/orcob-confirmado`, { method: 'POST' }); setDone('Orcob confirmó el pago: tu plan quedó activo.'); await reload() } catch (e) { setError(errorText(e)) } }
-  return <section className="page role-page"><div className="page-title"><div><p className="eyebrow">MODELO DE SUSCRIPCIÓN</p><h1>Suscripción</h1><p className="muted">Tarifa plana mensual en cuatro capas, sin comisiones por venta. {medios.mercadopago ? 'Paga con Mercado Pago y tu plan se activa al instante, o por transferencia, que confirma un asesor.' : 'Paga por transferencia: un asesor la confirma y activa tu plan.'}{modoDemo && ' En la demo también puedes probar el código de recaudación de Orcob.'}</p></div><PlanBadge plan={pyme.plan} /></div>
+  return <section className="page role-page"><div className="page-title"><div><p className="eyebrow">MODELO DE SUSCRIPCIÓN</p><h1>Suscripción</h1><p className="muted">Tarifa plana mensual en cuatro capas, sin comisiones por venta. {medios.mercadopago ? 'Paga con Mercado Pago y tu plan se activa al instante, o por transferencia, que confirma un asesor.' : 'Paga por transferencia: un asesor la confirma y activa tu plan.'}{medios.simulado && ' En las cuentas de demostración, Mercado Pago es una simulación y no cobra dinero.'}{modoDemo && ' En la demo también puedes probar el código de recaudación de Orcob.'}</p></div><PlanBadge plan={pyme.plan} /></div>
     <StatusBanner pyme={pyme} />
     <PlanAlert pyme={pyme} />
     {error && <div className="form-error" role="alert">{error}</div>}{done && <p className="save-message" role="status">{done}</p>}
@@ -384,9 +388,9 @@ function Subscription({ pyme, onChange }: { pyme: MiPyme; onChange: () => Promis
       {pyme.estado_verificacion === 'aprobada' && !bloquea && pyme.plan.precio_mensual_clp > 0 && <div className="settings-actions"><span className="muted">¿Quieres mantener tu plan?</span><button className="secondary" onClick={() => setElegido(pyme.plan)}>Renovar {pyme.plan.nombre}</button></div>}</div>
     {elegido && (elegido.precio_mensual_clp === 0 ? <div className="alert-card"><div><strong>El plan Gratis no requiere pago</strong><p>Se aplica automáticamente cuando termina tu periodo pagado y sus días de gracia. Solo deja de renovar.</p><button className="secondary" onClick={() => setElegido(null)}>Entendido</button></div></div>
       : <form className="settings-card" onSubmit={submit} noValidate><div className="settings-card-heading"><div><p className="eyebrow">{elegido.id === pyme.plan.id ? 'RENOVAR' : 'CAMBIAR DE PLAN'}</p><h2>Plan {elegido.nombre} · {clp(elegido.precio_mensual_clp)} al mes</h2></div></div>
-        <div className="settings-form-grid">{(modoDemo || medios.mercadopago) && <label>Forma de pago<select value={form.canal} onChange={e => setForm({ ...form, canal: e.target.value as 'transferencia' | 'orcob' | 'mercadopago' })}>{medios.mercadopago && <option value="mercadopago">Mercado Pago: tarjeta o saldo (se activa al pagar)</option>}<option value="transferencia">Transferencia bancaria</option>{modoDemo && <option value="orcob">Código de recaudación Orcob (demo)</option>}</select></label>}{form.canal === 'transferencia' && <label>Referencia de la transferencia (opcional)<input value={form.referencia} onChange={e => setForm({ ...form, referencia: e.target.value })} placeholder="Si ya transferiste: N.º o glosa" /></label>}</div>
+        <div className="settings-form-grid">{(modoDemo || medios.mercadopago) && <label>Forma de pago<select value={form.canal} onChange={e => setForm({ ...form, canal: e.target.value as 'transferencia' | 'orcob' | 'mercadopago' })}>{medios.mercadopago && <option value="mercadopago">{opcionMercadoPago(medios)}</option>}<option value="transferencia">Transferencia bancaria</option>{modoDemo && <option value="orcob">Código de recaudación Orcob (demo)</option>}</select></label>}{form.canal === 'transferencia' && <label>Referencia de la transferencia (opcional)<input value={form.referencia} onChange={e => setForm({ ...form, referencia: e.target.value })} placeholder="Si ya transferiste: N.º o glosa" /></label>}</div>
         {form.canal === 'transferencia' && <PagoTransferencia monto={elegido.precio_mensual_clp} negocio={pyme.nombre_comercial} />}
-        {form.canal === 'mercadopago' && <PagoMercadoPago monto={elegido.precio_mensual_clp} />}
+        {form.canal === 'mercadopago' && <PagoMercadoPago monto={elegido.precio_mensual_clp} simulado={medios.simulado} />}
         <div className="settings-actions"><button type="button" className="text-button" onClick={() => setElegido(null)}>Cancelar</button><button className="primary" disabled={yendo}>{form.canal === 'orcob' ? 'Generar código de pago' : form.canal === 'mercadopago' ? (yendo ? 'Abriendo Mercado Pago…' : 'Ir a pagar') : 'Enviar solicitud'}</button></div></form>)}
     <div className="section-heading"><h3>Historial de periodos y pagos</h3></div>
     <div className="catalog-list">{rows?.map(s => <div className="catalog-item" key={s.id}><div><strong><PlanBadge plan={{ codigo: s.plan_codigo, nombre: s.plan }} /> {clp(s.precio_mensual_clp)} al mes</strong><p>{fechaLarga(s.inicio)} al {fechaLarga(s.fin)}</p>{s.pagos.map(p => <small key={p.id}>Pago {clp(p.monto_clp)} · {p.canal === 'orcob' ? `Orcob${p.codigo_orcob ? ` (código ${p.codigo_orcob})` : ''}` : canalTexto[p.canal]} · {p.estado}{p.referencia && p.canal !== 'mercadopago' ? ` · ${p.referencia}` : p.referencia?.startsWith('MP-') ? ` · operación ${p.referencia.slice(3)}` : ''}</small>)}</div><span className={`user-status ${s.estado === 'activa' ? 'activo' : 'suspendido'}`}>{periodoTexto[s.estado] || s.estado}</span></div>)}{rows && rows.length === 0 && <div className="empty-results">Aún no has contratado un plan pagado: estás en Gratis.</div>}</div></section>
