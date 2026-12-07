@@ -1440,3 +1440,16 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
   - `mercadopago.test.mjs` suma una prueba sin token: los medios según quién pregunta, una cuenta común que recibe 422 al elegir Mercado Pago, y una cuenta de demostración que abre la página, paga, recibe el correo y no puede pagar dos veces. Con token, la simulación responde 403.
   - La paridad suma el pago simulado en ambos backends: abrirlo, reabrirlo, reemplazarlo por otro plan, pagarlo una vez y verificarlo. Incluye un pago reemplazado (404) y una cuenta sin el negocio.
   - Revisión con Chromium sobre la build de Pages (mock), a 1366 px en claro y a 390 px en oscuro: la peluquería elige Plata con Mercado Pago, entra a la página simulada, simula un rechazo, reintenta, paga y vuelve a Suscripción con «Mercado Pago confirmó tu pago» y «operación SIMULADO» en el historial. Sin errores de JavaScript ni desbordamiento horizontal.
+
+## 2026-12-06
+
+### Foto de portada en el Inicio del asesor
+
+- Fecha: 2026-12-06.
+- Rama: `patricioampuero/portada-asesor`, creada desde `origin/main`.
+- Archivos modificados: `src/modules/admin/admin.tsx` y `AGENTS.md`.
+- Cambio realizado: la portada del Inicio del asesor usa la foto `/img/collares.jpg`, la misma del rubro tienda, en vez del patrón genérico de mascotas. El administrador conserva su portada sin foto. La ruta pasa por `assetUrl`, así que respeta la base de GitHub Pages.
+- Motivo: en la revisión de la presentación BETA 1, la portada del asesor era la única de los roles sin foto y se veía vacía junto a las demás.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 62 de 62 y `git diff --check` correcto.
+  - Edge Chromium sobre la build de Pages (mock), con la cuenta del asesor, a 1366 y 390 px, en claro y oscuro: la portada muestra la foto (responde 200), sin errores de JavaScript ni desbordamiento horizontal.
