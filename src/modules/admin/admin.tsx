@@ -48,6 +48,7 @@ function Overview({ rol }: { rol: 'admin' | 'asesor' }) {
   const pendientes = r ? r.banners_pendientes + r.perfiles_pendientes + r.convenios_pendientes + r.pymes_pendientes + (r.ong_pendientes ?? 0) + (rol === 'admin' ? r.reportes_abiertos + r.privacidad_pendientes : 0) : null
   return <section className="page admin-page">
     <ProfileCover eyebrow={rol === 'asesor' ? 'ASESORÍA COMERCIAL' : 'CENTRO DE CONTROL'} title={rol === 'asesor' ? 'Tu cartera de Pymes y ONG' : 'Resumen de PetSuite'} avatar={rol === 'asesor' ? <BriefcaseBusiness size={34} /> : <ShieldCheck size={34} />}
+      image={rol === 'asesor' ? '/img/collares.jpg' : undefined}
       subtitle={rol === 'asesor' ? `${rolLargo.asesor}: gestionas cuentas, planes, aprobaciones y cobranza.` : 'Datos en vivo de la base de datos de la plataforma.'}
       badges={<span className="chip chip-info">{rolLargo[rol]}</span>}
       stats={r ? [{ label: 'Usuarios', value: r.usuarios }, { label: 'Pymes verificadas', value: r.pymes_activas }, { label: 'Animales en adopción', value: r.animales_disponibles ?? 0 }, { label: 'Pendientes de revisión', value: pendientes ?? 0 }] : undefined} />
