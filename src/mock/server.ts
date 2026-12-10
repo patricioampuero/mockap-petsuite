@@ -8,6 +8,7 @@ import type { Oferta } from '../shared/api'
 import { businessContactSchema, businessProfileSchema, businessReplySchema, userSuspensionSchema } from '../shared/validators'
 import { DIAS_GRACIA, DIAS_PERIODO, PLANES, PLAN_GRATIS, dentroDelLimite, etiquetasLimite, limiteTexto, planPorId, type Limites, type Plan } from '../modules/plans/plans'
 import { PERMISOS_ADMIN, PERMISOS_ASESOR, PERMISOS_DUENO, type ModuloPyme } from '../shared/permissions'
+import { ordenarEspecies, type EquipoPublico } from '../shared/atencion'
 import { crearCobro } from './orcob'
 import { avisarAsesores, baseApp, emitirToken, enviarCorreo, registerSuiteRoutes, segundosDesdeEnvio, usarToken } from './suite'
 import { avisoSolicitud, correoPagoMercadoPago, correoSolicitudPlan, PAGO_LO_CONFIRMA_MP, REFERENCIA_PAGO_SIMULADO, SIN_PAGO_MP, urlPagoSimulado } from '../shared/pagos'
@@ -154,8 +155,12 @@ const pymeResumen = (p: Pyme) => {
     foto_portada: plan.beneficios.portada ? p.foto_portada ?? null : null,
     servicios: p.servicios ?? [], ofertas: itemsPublicos(p.id).filter(i => ofertaVigente(i.oferta)).length, destacado: plan.beneficios.destacado,
     sucursales: sucursalesPublicas(p), cupones: cuponesDe(c => c.pyme_id === p.id), sin_reclamar: p.origen === 'publica',
+    urgencias_24h: p.urgencias_24h ?? false, a_domicilio: p.a_domicilio ?? false, especies: p.especies ?? [],
   }
 }
+// Equipo del perfil público (lista blanca de src/shared/atencion.ts): solo quien el dueño marcó, con cuenta activa.
+const equipoPublico = (pymeId: string): EquipoPublico[] => db.miembros.filter(m => m.pyme_id === pymeId && m.perfil_publico)
+  .flatMap(m => { const u = db.usuarios.find(x => x.id === m.usuario_id && x.estado === 'activo'); return u ? [{ nombre: u.nombre_visible, cargo: m.cargo ?? '', especialidad: m.especialidad || null }] : [] })
 // En Explorar: negocios validados y fichas con información pública (sin dueño, en gris y sin sello).
 const enVitrina = (p: Pyme) => p.estado_verificacion === 'aprobada' || p.origen === 'publica'
 
@@ -657,6 +662,7 @@ on('POST', '/pymes', req => {
     id: uid(), propietario_id: u.id, nombre_comercial: d.nombre_comercial, rut_empresa: d.rut_empresa, rubro: d.rubro, descripcion: d.descripcion ?? null, comuna_id: d.comuna_id,
     direccion: d.direccion ?? null, latitud: d.latitud != null ? String(d.latitud) : null, longitud: d.longitud != null ? String(d.longitud) : null,
     telefono: d.telefono ?? null, whatsapp: d.whatsapp ?? null, horario: {}, servicios: [], estado_verificacion: 'pendiente', origen: 'registro', fuente: null, creado_en: now(),
+    urgencias_24h: false, a_domicilio: false, especies: [],
   }
   db.pymes.push(p)
   // Gratis no genera cobro: la Pyme queda en plan Gratis al aprobarse. Un plan pagado espera la verificación del pago.
@@ -691,7 +697,7 @@ on('GET', '/pymes/:id', req => {
   const catalogo = itemsPublicos(p.id)
     .map(i => ({ id: i.id, tipo: i.tipo, nombre: i.nombre, descripcion: i.descripcion, precio_referencial_clp: i.precio_referencial_clp, categoria: i.categoria, sin_stock: i.sin_stock, oferta: ofertaVigente(i.oferta) ? i.oferta : null, foto_url: i.foto_url ?? null }))
     .sort((a, b) => Number(!!b.oferta) - Number(!!a.oferta) || (a.categoria ?? '').localeCompare(b.categoria ?? '') || a.nombre.localeCompare(b.nombre))
-  return { ...pymeResumen(p), catalogo }
+  return { ...pymeResumen(p), catalogo, equipo: p.origen === 'publica' ? [] : equipoPublico(p.id) }
 })
 
 on('POST', '/pymes/:id/eventos', req => {
@@ -725,6 +731,8 @@ on('PATCH', '/pymes/:id/perfil', req => {
     latitud: d.latitud === null ? null : String(d.latitud), longitud: d.longitud === null ? null : String(d.longitud),
     // Los días vacíos se omiten: el directorio los muestra como cerrados.
     horario: Object.fromEntries(Object.entries(d.horario).filter(([, h]) => h)), servicios: [...new Set(d.servicios)], foto_portada: d.foto_portada,
+    // Si no vienen, se conservan (src/shared/atencion.ts).
+    urgencias_24h: d.urgencias_24h ?? p.urgencias_24h, a_domicilio: d.a_domicilio ?? p.a_domicilio, especies: d.especies ? ordenarEspecies(d.especies) : p.especies,
   })
   return { ...pymeResumen(p), foto_portada: p.foto_portada ?? null, rut_empresa: p.rut_empresa, estado_verificacion: p.estado_verificacion }
 })

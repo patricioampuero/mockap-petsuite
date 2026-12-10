@@ -1483,3 +1483,33 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
   - `npm test`: 63 de 63. El guion nuevo de paridad compara el mock y la base PGlite en 63 pasos: reportes inválidos (tipo, id, motivo corto, propio, ficha pública, chat de hallazgo, sin sesión), duplicado, cola, historial vacío, quitar y mantener, lo que deja de verse, restaurar (permisos, ya restaurado, inexistente) y restaurar una publicación que su autor eliminó.
   - Chromium (Edge) sobre la build de Pages: un tutor reporta un animal y un negocio desde la interfaz; el administrador ve la cola, filtra por tipo, quita el animal, lo ve en el historial y lo restaura. A 1366 px en claro y a 390 px en claro y oscuro, sin errores de JavaScript ni desbordamiento horizontal.
   - No se probó en el navegador el botón «Reportar» de los mensajes de chat ni la marca «Quitado por moderación» de «Mis animales»; las rutas y los datos que usan sí están cubiertos por la prueba de paridad en el API y el mock.
+
+## 2026-12-10
+
+### Perfil clínico, fase 1: urgencias, domicilio, especies y equipo visible
+
+- Fecha: 2026-12-10.
+- Rama: `efrax2/perfil-clinico-publico`, creada sobre `efrax2/moderacion-historial-y-reportes-ampliados`, que aún no está en `main`, a pedido del usuario. Se fusiona después de ella.
+- Archivos agregados: `backend/db/migrations/016_perfil_atencion.sql` y `src/shared/atencion.ts`.
+- Archivos modificados:
+  - API: `backend/api/negocio.ts`, `backend/api/pymes.ts` y `backend/api/equipo.ts`.
+  - Mock: `src/mock/db.ts` (clave `petsuite-mock-db-v11`), `src/mock/server.ts` y `src/mock/suite.ts`.
+  - Base: `backend/db/seed.mjs`.
+  - Compartidos: `src/shared/api.ts` y `src/shared/validators.ts`.
+  - Interfaz: `src/modules/directory/explore.tsx`, `src/modules/directory/explore-search.ts`, `src/modules/directory/public-business.tsx`, `src/modules/directory/directory.tsx`, `src/modules/business/business-profile.tsx`, `src/modules/business/team.tsx` y `src/styles/design-pro.css`.
+  - Pruebas: `backend/api/paridad.test.mjs` y `src/modules/directory/explore-search.test.mjs`.
+  - Bitácora: `Agents.md`.
+- Cambio realizado:
+  - **Cómo atiende el negocio.** En «Perfil del negocio», la tarjeta «Atención» permite marcar urgencias 24 horas (solo veterinarias), atención a domicilio y las especies que atiende (perros, gatos, exóticos, aves, conejos y roedores, caballos y animales de granja; las tiendas no las eligen). `PATCH /pymes/:id/perfil` acepta `urgencias_24h`, `a_domicilio` y `especies`. Si no vienen, el negocio conserva lo que tenía. Las especies se guardan sin repetir y en un orden fijo.
+  - **Explorar.** Nuevos filtros «Urgencias 24 h», «A domicilio» y por especie, que quedan en la dirección (`urgencias=1`, `domicilio=1`, `especie=`). Las tarjetas muestran «Urgencias 24 h» y «A domicilio». La búsqueda también los encuentra: «emergencia», «domicilio» o «exóticos». Los filtros van en una fila propia, para no recortar las categorías. El orden de los resultados no cambia.
+  - **Perfil público** (`#local/<id>` y la ficha del directorio): insignias de urgencias y domicilio, «Especies que atiende» y la sección «Equipo».
+  - **Equipo visible.** En «Equipo», el botón «Perfil público» deja al dueño mostrar a un integrante con su cargo (obligatorio) y su especialidad (opcional), con la ruta nueva `PUT /pymes/:id/equipo/:mid/perfil-publico`. `GET /pymes/:id` devuelve `equipo` como lista blanca (`nombre`, `cargo` y `especialidad`): nunca el correo, los permisos ni ids. Solo aparecen integrantes con la cuenta activa, y las fichas con información pública no tienen equipo.
+  - **Migración 016.** Columnas `urgencias_24h`, `a_domicilio` y `especies` en `pymes` (con las especies válidas en una restricción), y `perfil_publico`, `cargo` y `especialidad` en `miembros`. Una restricción impide mostrar a alguien sin cargo.
+  - La lista de especies vive en `explore-search.ts`, porque las pruebas cargan ese archivo con Node sin empaquetar y no admite importaciones; `src/shared/atencion.ts` la reutiliza para las validaciones.
+  - Demo: la Clínica Veterinaria Sur atiende urgencias, a domicilio y cuatro especies, y muestra al Dr. Luis Pérez en su equipo.
+- Motivo: el usuario pidió aplicar las ideas para ampliar el perfil clínico, por fases. Esta es la fase 1 (perfil público). Los servicios con precio y los convenios con ONG ya se mostraban en el perfil (catálogo y cupones), así que no se tocaron.
+- Pendiente: aplicar las migraciones 015 y 016 en la base real y en la de la demo antes de fusionar (`node --env-file=.env.production.local backend/db/migrate.mjs`). Sin la 016, `GET /pymes` falla. No se aplicaron desde esta sesión.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 64 de 64 y `git diff --check` correcto.
+  - La paridad suma la atención (especie inválida, tipo inválido, guardado, campos que se conservan y lectura pública con lista blanca) y el perfil público del integrante (sin cargo, especialidad larga, inexistente, jefe de local sin permiso 403, otra Pyme 404, mostrar, ver con la cuenta pendiente y activa, y ocultar). `explore-search.test.mjs` suma los filtros, la búsqueda por atención y la dirección compartible.
+  - Edge Chromium sobre la build de Pages: Explorar con «Urgencias 24 h» y la especie «Aves», y el perfil de la clínica, a 1366 y 390 px en claro y oscuro. Además, la dueña edita la atención y el perfil público del clínico (1366 claro y 390 oscuro), y el cambio se ve en `#local/<id>`. Sin errores de JavaScript ni desbordamiento horizontal. La revisión llevó a dos correcciones: los filtros recortaban las categorías y las casillas quedaban encima de su texto.

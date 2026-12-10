@@ -12,6 +12,7 @@ import { FICHA_PUBLICA } from '../../shared/fichas'
 import { useModalFocus } from '../../shared/accessibility'
 import { directionsUrl, isOpenNow, statusForBusiness, statusForSchedule } from './directory-hours'
 import { SELLO, buscar, rubroLabel } from './explore-search'
+import { especieLabel, palabrasAtencion, type Especie } from '../../shared/atencion'
 
 const rubros = [['', 'Todas'], ['veterinaria', 'Veterinarias'], ['tienda', 'Tiendas'], ['peluqueria', 'Peluquerías']] as const
 export const diaLabel: Record<string, string> = { 'lun-vie': 'Lunes a viernes', sab: 'Sábado', dom: 'Domingo' }
@@ -121,6 +122,7 @@ function PymeModal({ id, now, onClose }: { id: string; now: Date; onClose: () =>
    return <div className="modal-backdrop directory-profile-backdrop" onClick={event => { if (event.target === event.currentTarget) onClose() }}><article className="modal store-modal directory-profile-modal" role="dialog" aria-modal="true" aria-labelledby="directory-business-title"><div className="directory-profile-scroll"><Photo src={fotoNegocio(pyme)} nombre={pyme.nombre_comercial} className="business-hero modal-photo" /><p className="eyebrow">{(rubroLabel[pyme.rubro] || pyme.rubro).toUpperCase()} · {pyme.comuna?.toUpperCase()}</p><h2 id="directory-business-title">{pyme.nombre_comercial}</h2><p className="muted">{pyme.descripcion}</p>
      <div className="store-info">{pyme.direccion && <span><MapPin size={16} /> {pyme.direccion}</span>}{Object.entries(pyme.horario || {}).filter(([, hours]) => hours?.trim()).map(([dia, h]) => <span key={dia}><Clock3 size={16} /> {diaLabel[dia] || dia}: {h}</span>)}<span className={`store-open-status${openStatus.open ? ' is-open' : openStatus.known ? ' is-closed' : ''}`}><Clock3 size={16} /> {openStatus.text}</span>{mainDirections && <a className="secondary store-directions" href={mainDirections} target="_blank" rel="noopener noreferrer"><Navigation size={16} /> Cómo llegar</a>}</div>
     {!!pyme.servicios?.length && <div className="chip-row service-chips" aria-label="Servicios destacados">{pyme.servicios.map(s => <span className="chip chip-info" key={s}>{s}</span>)}</div>}
+    {!!palabrasAtencion(pyme).length && <div className="chip-row service-chips" aria-label="Cómo atiende">{pyme.urgencias_24h && <span className="chip chip-danger">Urgencias 24 h</span>}{pyme.a_domicilio && <span className="chip chip-info">A domicilio</span>}{(pyme.especies ?? []).map(e => <span className="chip" key={e}>{especieLabel[e as Especie] ?? e}</span>)}</div>}
     {!!pyme.cupones?.length && <><div className="section-heading"><h3>Cupones con ONG aliadas</h3></div><p className="muted">Presenta el código al pagar: tu compra apoya a la organización.</p><CouponList cupones={pyme.cupones} por="ong" /></>}
      {!!pyme.sucursales?.length && <><div className="section-heading"><h3>Sucursales</h3></div><BranchList sucursales={pyme.sucursales} now={now} /></>}
     {pyme.sin_reclamar

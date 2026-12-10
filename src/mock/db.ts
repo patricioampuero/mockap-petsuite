@@ -27,11 +27,11 @@ export type Escaneo = { id: string; medalla_id: string; ocurrido_en: string }
 export type MensajeQr = { id: string; medalla_id: string; remitente_nombre: string | null; remitente_contacto: string | null; mensaje: string; latitud: string | null; longitud: string | null; estado: 'nuevo' | 'leido' | 'respondido'; enviado_en: string }
 export type Acceso = { id: string; mascota_id: string; pyme_id: string; otorgado_por: string; permiso: 'lectura' | 'escritura'; vigente_hasta: string; revocado_en: string | null }
 // origen 'publica': ficha armada con datos públicos, sin dueño (propietario_id y rut_empresa vacíos; null en la base).
-export type Pyme = { id: string; propietario_id: string; nombre_comercial: string; rut_empresa: string; rubro: Rubro; descripcion: string | null; comuna_id: number; direccion: string | null; latitud: string | null; longitud: string | null; telefono: string | null; whatsapp: string | null; horario: Record<string, string>; servicios: string[]; foto_portada?: string | null; estado_verificacion: Verificacion; origen: 'registro' | 'publica'; fuente: string | null; creado_en: string }
+export type Pyme = { id: string; propietario_id: string; nombre_comercial: string; rut_empresa: string; rubro: Rubro; descripcion: string | null; comuna_id: number; direccion: string | null; latitud: string | null; longitud: string | null; telefono: string | null; whatsapp: string | null; horario: Record<string, string>; servicios: string[]; foto_portada?: string | null; estado_verificacion: Verificacion; origen: 'registro' | 'publica'; fuente: string | null; creado_en: string; urgencias_24h: boolean; a_domicilio: boolean; especies: string[] }
 // Multitenant: una Pyme (empresa) tiene su casa matriz (los datos de la Pyme) y sucursales adicionales.
 export type Sucursal = { id: string; pyme_id: string; nombre: string; comuna_id: number; direccion: string | null; latitud: string | null; longitud: string | null; telefono: string | null; whatsapp: string | null; horario: Record<string, string>; descripcion: string | null; servicios: string[]; creado_en: string }
 // Equipo interno: cuentas de jefes de local o personal clínico con permisos por módulo. sucursal_id null = casa matriz.
-export type Miembro = { id: string; pyme_id: string; usuario_id: string; rol: RolEquipo; sucursal_id: string | null; permisos: ModuloPyme[]; creado_en: string }
+export type Miembro = { id: string; pyme_id: string; usuario_id: string; rol: RolEquipo; sucursal_id: string | null; permisos: ModuloPyme[]; creado_en: string; perfil_publico: boolean; cargo: string | null; especialidad: string | null }
 export type ContactoPyme = { id: string; pyme_id: string; remitente_id: string; remitente_nombre: string; remitente_contacto: string | null; mensaje: string; estado: 'nuevo' | 'leido' | 'respondido'; respuesta: string | null; creado_en: string; respondido_en: string | null }
 export type Item = { id: string; pyme_id: string; tipo: 'producto' | 'servicio'; nombre: string; descripcion: string | null; precio_referencial_clp: number | null; disponible: boolean; categoria: string | null; sin_stock: boolean; oferta: Oferta | null; foto_url: string | null; creado_en: string }
 export type EventoPyme = { id: string; pyme_id: string; item_id: string | null; tipo: 'visita_perfil' | 'vista_item' | 'clic_contacto' | 'clic_whatsapp'; ocurrido_en: string }
@@ -139,8 +139,8 @@ export type Db = {
 }
 
 // v10: chat con quien encuentra una mascota. Los datos anteriores se descartan.
-export const STORAGE_KEY = 'petsuite-mock-db-v10'
-try { for (const old of ['petsuite-mock-db-v1', 'petsuite-mock-db-v2', 'petsuite-mock-db-v3', 'petsuite-mock-db-v4', 'petsuite-mock-db-v5', 'petsuite-mock-db-v6', 'petsuite-mock-db-v7', 'petsuite-mock-db-v8', 'petsuite-mock-db-v9']) localStorage.removeItem(old) } catch { /* sin almacenamiento */ }
+export const STORAGE_KEY = 'petsuite-mock-db-v11'
+try { for (const old of ['petsuite-mock-db-v1', 'petsuite-mock-db-v2', 'petsuite-mock-db-v3', 'petsuite-mock-db-v4', 'petsuite-mock-db-v5', 'petsuite-mock-db-v6', 'petsuite-mock-db-v7', 'petsuite-mock-db-v8', 'petsuite-mock-db-v9', 'petsuite-mock-db-v10']) localStorage.removeItem(old) } catch { /* sin almacenamiento */ }
 export const CLAVE_DEMO = 'petsuite123'
 export { VERSION_PRIVACIDAD }
 
@@ -191,6 +191,7 @@ function seed(): Db {
     const p: Pyme = {
       id: uid(), propietario_id: owner, nombre_comercial: nombre, rut_empresa: rut, rubro, descripcion: `${nombre}: atención cercana para tu mascota.`, comuna_id: comuna,
       direccion, latitud: String(lat), longitud: String(lng), telefono: null, whatsapp: null, horario: { 'lun-vie': '09:00-18:00', sab: '10:00-14:00' }, servicios, estado_verificacion: 'aprobada', origen: 'registro', fuente: null, creado_en: t(),
+      urgencias_24h: false, a_domicilio: false, especies: rubro === 'tienda' ? [] : ['perros', 'gatos'],
     }
     db.pymes.push(p)
     const s: Suscripcion = { id: uid(), pyme_id: p.id, plan_id: plan.id, inicio: dayOffset(plan.inicio), fin: dayOffset(plan.fin), estado: 'activa' }
@@ -199,6 +200,7 @@ function seed(): Db {
     return p.id
   }
   const vet = pyme(duenaVet, 'Clínica Veterinaria Sur', '76111222-3', 'veterinaria', 1, 'Mackenna 1020, Osorno', -40.5735, -73.1335, ['Consulta general', 'Vacunación', 'Cirugía menor', 'Urgencias'], { id: 4, monto: 25_000, inicio: -10, fin: 20, canal: 'orcob' })
+  Object.assign(db.pymes.find(p => p.id === vet)!, { urgencias_24h: true, a_domicilio: true, especies: ['perros', 'gatos', 'exoticos', 'aves'] })
   const shop = pyme(tienda, 'Huellitas Osorno', '76333444-5', 'tienda', 1, 'Ramírez 550, Osorno', -40.5745, -73.1350, ['Despacho a domicilio', 'Asesoría en alimentación'], { id: 3, monto: 15_000, inicio: -5, fin: 25, canal: 'transferencia' })
   // Bronce vencido hace 35 días: ya bajó a Gratis y se puede derivar a cobranza.
   pyme(peluqueria, 'Peluquería Canina Patagonia', '76555666-7', 'peluqueria', 2, 'Varas 300, Puerto Montt', -41.4689, -72.9411, ['Baño', 'Corte de raza', 'Corte de uñas'], { id: 2, monto: 10_000, inicio: -65, fin: -35, canal: 'transferencia' })
@@ -211,8 +213,8 @@ function seed(): Db {
   sucursal(vet, 'Sucursal Rahue', 1, 'Av. República 450, Osorno', -40.5690, -73.1560, 'Atención preventiva y peluquería clínica en el sector Rahue.', ['Consulta general', 'Vacunación', 'Peluquería clínica'])
   const huellitasPm = sucursal(shop, 'Huellitas Puerto Montt', 2, 'Urmeneta 620, Puerto Montt', -41.4717, -72.9396, null, [])
   db.miembros.push(
-    { id: uid(), pyme_id: vet, usuario_id: clinico, rol: 'clinico', sucursal_id: null, permisos: ['pacientes'], creado_en: t() },
-    { id: uid(), pyme_id: shop, usuario_id: jefe, rol: 'jefe_local', sucursal_id: huellitasPm, permisos: ['perfil', 'catalogo', 'contactos', 'metricas'], creado_en: t() },
+    { id: uid(), pyme_id: vet, usuario_id: clinico, rol: 'clinico', sucursal_id: null, permisos: ['pacientes'], creado_en: t(), perfil_publico: true, cargo: 'Médico veterinario', especialidad: 'Medicina interna y animales exóticos' },
+    { id: uid(), pyme_id: shop, usuario_id: jefe, rol: 'jefe_local', sucursal_id: huellitasPm, permisos: ['perfil', 'catalogo', 'contactos', 'metricas'], creado_en: t(), perfil_publico: false, cargo: null, especialidad: null },
   )
 
   for (const [nombre, descripcion, precio, tipo, categoria, oferta] of [

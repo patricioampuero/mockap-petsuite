@@ -43,10 +43,11 @@ export async function filas(db) {
     ['escaneos', db.escaneos.map(({ id: _, ...e }) => e)],
     ['mensajes_qr', db.mensajes],
     // Las fichas públicas del mock tienen dueño y RUT vacíos; en la base son null.
-    ['pymes', db.pymes.map(p => ({ ...p, propietario_id: p.propietario_id || null, rut_empresa: p.rut_empresa || null }))],
+    // Cómo atiende y el equipo visible (migración 016): sin datos, sin marcar y oculto.
+    ['pymes', db.pymes.map(p => ({ ...p, propietario_id: p.propietario_id || null, rut_empresa: p.rut_empresa || null, urgencias_24h: !!p.urgencias_24h, a_domicilio: !!p.a_domicilio, especies: p.especies ?? [] }))],
     ['accesos', db.accesos],
     ['sucursales', db.sucursales],
-    ['miembros', db.miembros],
+    ['miembros', db.miembros.map(m => ({ ...m, perfil_publico: !!m.perfil_publico, cargo: m.cargo ?? null, especialidad: m.especialidad ?? null }))],
     ['contactos_pymes', db.contactos_pymes],
     ['items_catalogo', db.catalogo.map(({ oferta, ...i }) => ({ ...i, oferta_precio_clp: oferta?.precio_clp ?? null, oferta_desde: oferta?.desde ?? null, oferta_hasta: oferta?.hasta ?? null }))],
     ['eventos_pyme', db.eventos.map(({ id: _, ...e }) => e)],

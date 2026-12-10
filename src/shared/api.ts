@@ -4,6 +4,7 @@ import { handle } from '../mock/server'
 import { db as mockDb } from '../mock/db'
 import { ApiError } from './errors'
 import type { Rol } from './permissions'
+import type { EquipoPublico } from './atencion'
 
 export type ApiRole = Rol
 // permisos: módulos habilitados para la cuenta (ver src/permissions.ts); los menús se arman con ellos.
@@ -101,7 +102,9 @@ export type PymeResumen = { id: string; nombre_comercial: string; rubro: string;
   // Planes Plata y Oro: prioridad en el buscador (2 = primero con insignia). Las sucursales y cupones alimentan la búsqueda.
   destacado?: 0 | 1 | 2; sucursales?: SucursalPublica[]; cupones?: CuponPublico[]
   // Ficha con información pública (src/shared/fichas.ts): sin dueño ni sello, y no recibe consultas.
-  sin_reclamar?: boolean }
+  sin_reclamar?: boolean
+  // Cómo atiende (src/shared/atencion.ts).
+  urgencias_24h?: boolean; a_domicilio?: boolean; especies?: string[] }
 export type SucursalPublica = { id: string; nombre: string; comuna: string; direccion: string | null; latitud: string | null; longitud: string | null; telefono: string | null; whatsapp: string | null; horario: Record<string, string>; descripcion: string | null; servicios: string[] }
 export type CuponPublico = { codigo: string; titulo: string; descuento_pct: number; condiciones: string; hasta: string; ong: string; ong_id: string; negocio?: string; pyme_id?: string }
 // Oferta referencial por un rango de fechas (AAAA-MM-DD). No hay cobros dentro de la app.
@@ -112,7 +115,7 @@ export const hoy = () => new Date().toISOString().slice(0, 10)
 export const ofertaVigente = (o?: Oferta | null) => !!o && o.desde <= hoy() && o.hasta >= hoy()
 export const fechaLarga = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('es-CL')
 export const fechaCorta = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' })
-export type PymePerfil = PymeResumen & { catalogo: ItemCatalogo[] }
+export type PymePerfil = PymeResumen & { catalogo: ItemCatalogo[]; equipo?: EquipoPublico[] }
 
 export const clp = (n: number | null | undefined) => n == null ? 'Consultar precio' : `$${n.toLocaleString('es-CL')}`
 

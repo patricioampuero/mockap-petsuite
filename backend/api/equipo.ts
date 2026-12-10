@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import { correoEquipo } from '../../src/shared/cuentas'
+import { perfilPublicoMiembroSchema } from '../../src/shared/atencion'
 import { ROLES_EQUIPO, type ModuloPyme, type Rol } from '../../src/shared/permissions'
 import { auth, cerrarSesiones, cifrarClave, emitirToken, enviarCorreo } from './auth'
 import { comunasDe, fail, idDe, now, on, parse, sinEnlaces, uid, una, type Req } from './core'
@@ -105,7 +106,7 @@ on('DELETE', '/pymes/:id/sucursales/:sid', async req => {
 
 // ---------- Equipo y permisos por módulo ----------
 const MIEMBRO_VISTA = `m.id, m.rol, m.permisos, m.sucursal_id, case when m.sucursal_id is null then 'Casa matriz' else coalesce(s.nombre, 'Sucursal') end as sucursal,
-  u.nombre_visible as nombre, u.correo, u.estado, m.creado_en`
+  u.nombre_visible as nombre, u.correo, u.estado, m.creado_en, m.perfil_publico, m.cargo, m.especialidad`
 const vistaMiembro = async (sql: Sql, id: string) => una(sql, `select ${MIEMBRO_VISTA} from miembros m join usuarios u on u.id = m.usuario_id left join sucursales s on s.id = m.sucursal_id where m.id = $1`, [id])
 
 async function permisosValidos(sql: Sql, p: Pyme, rol: keyof typeof ROLES_EQUIPO, permisos: string[] | undefined, sucursal_id: string | null) {
@@ -138,7 +139,7 @@ on('POST', '/pymes/:id/equipo', async req => {
   await exigirCupo(req.sql, p.id, 'usuarios')
   const permisos = await permisosValidos(req.sql, p, d.rol, d.permisos, d.sucursal_id)
   const { u, enlace } = await nuevaCuenta(req.sql, d.correo, d.nombre_visible, d.rol, p.comuna_id)
-  const m: Miembro = { id: uid(), pyme_id: p.id, usuario_id: u.id, rol: d.rol, sucursal_id: d.sucursal_id, permisos, creado_en: now() }
+  const m: Miembro = { id: uid(), pyme_id: p.id, usuario_id: u.id, rol: d.rol, sucursal_id: d.sucursal_id, permisos, creado_en: now(), perfil_publico: false, cargo: null, especialidad: null }
   await req.sql('insert into miembros (id, pyme_id, usuario_id, rol, sucursal_id, permisos, creado_en) values ($1, $2, $3, $4, $5, $6::text[], $7)', [m.id, m.pyme_id, m.usuario_id, m.rol, m.sucursal_id, m.permisos, m.creado_en])
   const lugar = (d.sucursal_id ? (await una<{ nombre: string }>(req.sql, 'select nombre from sucursales where id = $1', [d.sucursal_id]))?.nombre : null) ?? 'la casa matriz'
   const correo = correoEquipo({ nombre: u.nombre_visible, negocio: p.nombre_comercial, rol: d.rol, lugar, permisos, enlace })
@@ -155,6 +156,16 @@ on('PATCH', '/pymes/:id/equipo/:mid', async req => {
   const permisos = await permisosValidos(req.sql, p, m.rol, d.permisos, d.sucursal_id)
   await req.sql('update miembros set permisos = $2::text[], sucursal_id = $3 where id = $1', [m.id, permisos, d.sucursal_id])
   return vistaMiembro(req.sql, m.id)
+})
+
+// El dueño decide quién aparece en el perfil público, con su cargo y especialidad (src/shared/atencion.ts).
+on('PUT', '/pymes/:id/equipo/:mid/perfil-publico', async req => {
+  const p = await miPyme(req, 'equipo')
+  const d = parse(perfilPublicoMiembroSchema, req.body)
+  const filas = await req.sql('update miembros set perfil_publico = $3, cargo = $4, especialidad = $5 where id = $1 and pyme_id = $2 returning id',
+    [idDe(req.params.mid), p.id, d.visible, d.cargo || null, d.especialidad || null])
+  if (!filas.length) return fail(404, 'Integrante no encontrado')
+  return vistaMiembro(req.sql, filas[0].id as string)
 })
 
 // Retirar el acceso cierra sus sesiones y desactiva la cuenta; sus registros clínicos firmados se conservan.

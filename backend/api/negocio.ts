@@ -3,6 +3,7 @@
 import type { Oferta } from '../../src/shared/api'
 import { DIAS_GRACIA, PLANES, PLAN_GRATIS, dentroDelLimite, etiquetasLimite, limiteTexto, planPorId, type Limites, type Plan } from '../../src/modules/plans/plans'
 import { PERMISOS_DUENO, type ModuloPyme } from '../../src/shared/permissions'
+import type { EquipoPublico } from '../../src/shared/atencion'
 import { auth, type Usuario } from './auth'
 import { comunasDe, dayOffset, diasEntre, fail, idDe, una, type Req } from './core'
 import type { Row, Sql } from './db'
@@ -13,8 +14,9 @@ export type Pyme = {
   horario: Record<string, string>; servicios: string[]; foto_portada: string | null; estado_verificacion: 'pendiente' | 'aprobada' | 'rechazada' | 'suspendida'; creado_en: string
   // 'publica': ficha con datos públicos, sin dueño ni RUT (propietario_id y rut_empresa son null en la base).
   origen: 'registro' | 'publica'
+  urgencias_24h: boolean; a_domicilio: boolean; especies: string[]
 }
-export const PYME = 'p.id, p.propietario_id, p.nombre_comercial, p.rut_empresa, p.rubro, p.descripcion, p.comuna_id, p.direccion, p.latitud, p.longitud, p.telefono, p.whatsapp, p.horario, p.servicios, p.foto_portada, p.estado_verificacion, p.creado_en, p.origen'
+export const PYME = 'p.id, p.propietario_id, p.nombre_comercial, p.rut_empresa, p.rubro, p.descripcion, p.comuna_id, p.direccion, p.latitud, p.longitud, p.telefono, p.whatsapp, p.horario, p.servicios, p.foto_portada, p.estado_verificacion, p.creado_en, p.origen, p.urgencias_24h, p.a_domicilio, p.especies'
 /** En Explorar: negocios validados y fichas con información pública (sin dueño, en gris y sin sello). */
 export const EN_VITRINA = "(p.estado_verificacion = 'aprobada' or p.origen = 'publica')"
 export type Suscripcion = { id: string; pyme_id: string; plan_id: number; inicio: string; fin: string; estado: 'pendiente' | 'activa' | 'vencida' | 'cancelada' }
@@ -22,7 +24,10 @@ export type Sucursal = {
   id: string; pyme_id: string; nombre: string; comuna_id: number; direccion: string | null; latitud: string | null; longitud: string | null; telefono: string | null; whatsapp: string | null
   horario: Record<string, string>; descripcion: string | null; servicios: string[]; creado_en: string
 }
-export type Miembro = { id: string; pyme_id: string; usuario_id: string; rol: 'jefe_local' | 'clinico'; sucursal_id: string | null; permisos: ModuloPyme[]; creado_en: string }
+export type Miembro = {
+  id: string; pyme_id: string; usuario_id: string; rol: 'jefe_local' | 'clinico'; sucursal_id: string | null; permisos: ModuloPyme[]; creado_en: string
+  perfil_publico: boolean; cargo: string | null; especialidad: string | null
+}
 export type Item = {
   id: string; pyme_id: string; tipo: 'producto' | 'servicio'; nombre: string; descripcion: string | null; precio_referencial_clp: number | null
   disponible: boolean; categoria: string | null; sin_stock: boolean; oferta: Oferta | null; foto_url: string | null; creado_en: string
@@ -157,7 +162,14 @@ export function pymeResumenDe(p: Pyme, v: Vitrina) {
     foto_portada: plan.beneficios.portada ? p.foto_portada ?? null : null,
     servicios: p.servicios ?? [], ofertas: itemsPublicosDe(v.items.get(p.id) ?? [], plan).filter(i => ofertaVigente(i.oferta)).length, destacado: plan.beneficios.destacado,
     sucursales: sucursalesPublicasDe(p, v.sucursales.get(p.id) ?? [], plan, v.comunas), cupones: v.cupones.filter(c => c.pyme_id === p.id), sin_reclamar: p.origen === 'publica',
+    urgencias_24h: p.urgencias_24h, a_domicilio: p.a_domicilio, especies: p.especies ?? [],
   }
+}
+
+/** Equipo del perfil público (lista blanca de src/shared/atencion.ts): solo quien el dueño marcó, con cuenta activa. */
+export async function equipoPublico(sql: Sql, pymeId: string): Promise<EquipoPublico[]> {
+  return sql<EquipoPublico>(`select u.nombre_visible as nombre, m.cargo, nullif(m.especialidad, '') as especialidad
+    from miembros m join usuarios u on u.id = m.usuario_id where m.pyme_id = $1 and m.perfil_publico and u.estado = 'activo' order by m.creado_en`, [pymeId])
 }
 
 export async function pymeResumen(sql: Sql, p: Pyme) {

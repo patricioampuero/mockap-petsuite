@@ -13,8 +13,9 @@ import { DIAS_EVENTOS_CAMPANAS, kpisNegocio, type EventoKpi } from '../../src/sh
 import { avisoSolicitud, correoSolicitudPlan, MERCADO_PAGO_NO_DISPONIBLE, ORCOB_NO_DISPONIBLE, PAGO_ANTERIOR_RECIBIDO, SOLO_ORCOB_CONFIRMA, type CanalPago } from '../../src/shared/pagos'
 import { crearPreferencia, mercadoPagoDisponible, mpSimuladoPara, mpSimuladoParaCorreo, urlPagoSimulado, verificarPagoMp } from './mercadopago'
 import { fotoPropia, liberarImagen } from './imagenes'
+import { ordenarEspecies } from '../../src/shared/atencion'
 import {
-  cargarVitrina, EN_VITRINA, estadoPlanDe, exigirCupo, ITEM, itemDe, itemsPublicosDe, miPyme, ofertaVigente, permisosEnPyme, planDe, PYME, pymeResumen, pymeResumenDe,
+  cargarVitrina, equipoPublico, EN_VITRINA, estadoPlanDe, exigirCupo, ITEM, itemDe, itemsPublicosDe, miPyme, ofertaVigente, permisosEnPyme, planDe, PYME, pymeResumen, pymeResumenDe,
   suscripcionesDe, ultimaDe, usoPyme, type Item, type Pyme, type Suscripcion,
 } from './negocio'
 
@@ -84,6 +85,7 @@ on('POST', '/pymes', async req => {
     id: uid(), propietario_id: u.id, nombre_comercial: d.nombre_comercial, rut_empresa: d.rut_empresa, rubro: d.rubro, descripcion: d.descripcion ?? null, comuna_id: d.comuna_id,
     direccion: d.direccion ?? null, latitud: d.latitud != null ? String(d.latitud) : null, longitud: d.longitud != null ? String(d.longitud) : null,
     telefono: d.telefono ?? null, whatsapp: d.whatsapp ?? null, horario: {}, servicios: [], foto_portada: null, estado_verificacion: 'pendiente', creado_en: now(), origen: 'registro',
+    urgencias_24h: false, a_domicilio: false, especies: [],
   }
   await req.sql(`insert into pymes (id, propietario_id, nombre_comercial, rut_empresa, rubro, descripcion, comuna_id, direccion, latitud, longitud, telefono, whatsapp, estado_verificacion, creado_en)
     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
@@ -131,7 +133,7 @@ on('GET', '/pymes/:id', async req => {
   const catalogo = itemsPublicosDe(v.items.get(p.id) ?? [], estadoPlanDe(v.subs.get(p.id) ?? []).plan)
     .map(i => ({ id: i.id, tipo: i.tipo, nombre: i.nombre, descripcion: i.descripcion, precio_referencial_clp: i.precio_referencial_clp, categoria: i.categoria, sin_stock: i.sin_stock, oferta: ofertaVigente(i.oferta) ? i.oferta : null, foto_url: i.foto_url ?? null }))
     .sort((a, b) => Number(!!b.oferta) - Number(!!a.oferta) || (a.categoria ?? '').localeCompare(b.categoria ?? '') || a.nombre.localeCompare(b.nombre))
-  return { ...pymeResumenDe(p, v), catalogo }
+  return { ...pymeResumenDe(p, v), catalogo, equipo: p.origen === 'publica' ? [] : await equipoPublico(req.sql, p.id) }
 })
 
 on('POST', '/pymes/:id/eventos', async req => {
@@ -158,10 +160,12 @@ on('PATCH', '/pymes/:id/perfil', async req => {
     latitud: d.latitud === null ? null : String(d.latitud), longitud: d.longitud === null ? null : String(d.longitud),
     // Los días vacíos se omiten: el directorio los muestra como cerrados.
     horario: Object.fromEntries(Object.entries(d.horario).filter(([, h]) => h)), servicios: [...new Set(d.servicios)], foto_portada: d.foto_portada,
+    // Si no vienen, se conservan (src/shared/atencion.ts).
+    urgencias_24h: d.urgencias_24h ?? p.urgencias_24h, a_domicilio: d.a_domicilio ?? p.a_domicilio, especies: d.especies ? ordenarEspecies(d.especies) : p.especies,
   })
   await req.sql(`update pymes set nombre_comercial = $2, descripcion = $3, comuna_id = $4, direccion = $5, telefono = $6, whatsapp = $7, latitud = $8, longitud = $9,
-    horario = $10::jsonb, servicios = $11::text[], foto_portada = $12 where id = $1`,
-  [p.id, p.nombre_comercial, p.descripcion, p.comuna_id, p.direccion, p.telefono, p.whatsapp, p.latitud, p.longitud, JSON.stringify(p.horario), p.servicios, p.foto_portada])
+    horario = $10::jsonb, servicios = $11::text[], foto_portada = $12, urgencias_24h = $13, a_domicilio = $14, especies = $15::text[] where id = $1`,
+  [p.id, p.nombre_comercial, p.descripcion, p.comuna_id, p.direccion, p.telefono, p.whatsapp, p.latitud, p.longitud, JSON.stringify(p.horario), p.servicios, p.foto_portada, p.urgencias_24h, p.a_domicilio, p.especies])
   return perfilCompleto(req.sql, p)
 })
 

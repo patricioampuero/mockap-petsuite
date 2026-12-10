@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, Clock3, Info, MapPin, MessageCircle, Navigation, Phone, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Clock3, House, Info, MapPin, MessageCircle, Navigation, PawPrint, Phone, ShieldCheck, Siren } from 'lucide-react'
+import { especieLabel, type Especie } from '../../shared/atencion'
+
+const iniciales = (nombre: string) => nombre.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]!.toUpperCase()).join('')
 import { api, errorText, type PymePerfil } from '../../shared/api'
 import { FICHA_PUBLICA } from '../../shared/fichas'
 import { Photo, fotoNegocio } from '../../shared/media'
@@ -47,6 +50,8 @@ export function PublicBusiness({ id }: { id: string }) {
               : <details className="local-seal"><summary><ShieldCheck size={16} aria-hidden="true" /> {SELLO.nombre}</summary><p>{SELLO.detalle}</p></details>}
             <span className={`local-open${status.open ? ' is-open' : status.known ? ' is-closed' : ''}`}><Clock3 size={15} aria-hidden="true" /> {status.text}</span>
             {pyme.direccion && <span className="local-address"><MapPin size={15} aria-hidden="true" /> {pyme.direccion}</span>}
+            {pyme.urgencias_24h && <span className="local-attention is-urgent"><Siren size={15} aria-hidden="true" /> Urgencias 24 horas</span>}
+            {pyme.a_domicilio && <span className="local-attention"><House size={15} aria-hidden="true" /> Atención a domicilio</span>}
             {pyme.telefono && <a className="local-address local-phone" href={`tel:${pyme.telefono.replace(/[^\d+]/g, '')}`} onClick={() => trackEvento(id, 'clic_contacto')}><Phone size={15} aria-hidden="true" /> {pyme.telefono}</a>}
           </div>
         </div>
@@ -58,7 +63,11 @@ export function PublicBusiness({ id }: { id: string }) {
         <div className="local-content">
           <section className="local-section"><h2>Sobre el negocio</h2><p>{pyme.descripcion || 'Este negocio aún no agrega una descripción.'}</p>
             {!!pyme.servicios?.length && <><h3>Servicios</h3><ul className="local-services">{pyme.servicios.map(s => <li key={s}>{s}</li>)}</ul></>}
+            {!!pyme.especies?.length && <><h3>Especies que atiende</h3><ul className="local-services local-species">{pyme.especies.map(e => <li key={e}><PawPrint size={14} aria-hidden="true" /> {especieLabel[e as Especie] ?? e}</li>)}</ul></>}
           </section>
+          {!!pyme.equipo?.length && <section className="local-section"><h2>Equipo</h2><p className="muted">Profesionales que el negocio presenta en su perfil.</p>
+            <ul className="local-team">{pyme.equipo.map((m, i) => <li key={`${m.nombre}-${i}`}><span className="local-team-avatar" aria-hidden="true">{iniciales(m.nombre)}</span><div><strong>{m.nombre}</strong><span>{m.cargo}</span>{m.especialidad && <small>{m.especialidad}</small>}</div></li>)}</ul>
+          </section>}
           {!!pyme.cupones?.length && <section className="local-section"><h2>Cupones con ONG aliadas</h2><p className="muted">Presenta el código al pagar: tu compra apoya a la organización.</p><CouponList cupones={pyme.cupones} por="ong" /></section>}
           {!pyme.sin_reclamar && <section className="local-section"><h2>Catálogo y precios</h2><p className="muted">Precios referenciales. La compra y el pago se coordinan directamente con el negocio.</p><BusinessCatalog items={pyme.catalogo} onView={itemId => trackEvento(id, 'vista_item', itemId)} /></section>}
           {!!pyme.sucursales?.length && <section className="local-section"><h2>Sucursales</h2><BranchList sucursales={pyme.sucursales} now={now} /></section>}

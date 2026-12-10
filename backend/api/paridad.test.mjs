@@ -412,6 +412,18 @@ test('directorio y Pymes: perfil, consultas, catálogo, métricas, suscripción,
     await call('PATCH', `/pymes/${pelu}/perfil`, { ...cambios, nombre_comercial: 'Peluquería Canina Patagonia', comuna_id: 2 }, 'peluqueria')
     assert.ok(perfil)
 
+    // Cómo atiende: urgencias, domicilio y especies. Sin los campos se conservan; las especies se guardan sin
+    // repetir y en orden. El perfil público de la veterinaria muestra su equipo visible (lista blanca).
+    const vetPerfil = { ...cambios, nombre_comercial: 'Clínica Veterinaria Sur', foto_portada: '/img/vet-2.jpg' }
+    await call('PATCH', `/pymes/${vet}/perfil`, { ...vetPerfil, especies: ['dinosaurios'] }, 'veterinaria')
+    await call('PATCH', `/pymes/${vet}/perfil`, { ...vetPerfil, urgencias_24h: 'si' }, 'veterinaria')
+    await call('PATCH', `/pymes/${vet}/perfil`, { ...vetPerfil, urgencias_24h: true, a_domicilio: false, especies: ['gatos', 'perros', 'gatos', 'equinos'] }, 'veterinaria')
+    await call('PATCH', `/pymes/${vet}/perfil`, vetPerfil, 'veterinaria')
+    const { data: vetPublica } = await call('GET', `/pymes/${vet}`)
+    assert.deepEqual([vetPublica.urgencias_24h, vetPublica.a_domicilio, vetPublica.especies], [true, false, ['perros', 'gatos', 'equinos']])
+    assert.deepEqual(vetPublica.equipo.map(m => Object.keys(m).sort()), [['cargo', 'especialidad', 'nombre']])
+    await call('GET', '/pymes?rubro=veterinaria')
+
     // Consultas de clientes.
     await call('POST', `/pymes/${shop}/contactos`, { mensaje: '¿Tienen arnés talla S?', contacto: '' }, 'tienda')
     await call('POST', `/pymes/${shop}/contactos`, { mensaje: 'Hola', contacto: '' }, 'tutor')
@@ -837,6 +849,15 @@ test('suite: sucursales, equipo, publicidad, convenios y canjes, cobranza, cuent
     await call('PATCH', `/pymes/${shop}/equipo/${vendedor.id}`, { permisos: [], sucursal_id: null }, 'tienda')
     await call('PATCH', `/pymes/${shop}/equipo/${vendedor.id}`, { permisos: ['pacientes'], sucursal_id: null }, 'tienda')
     await call('PATCH', `/pymes/${shop}/equipo/${vendedor.id}`, { permisos: ['convenios', 'metricas'], sucursal_id: null }, 'tienda')
+    // Perfil público del integrante: solo el dueño, con cargo, y solo se ve con la cuenta activa.
+    await call('PUT', `/pymes/${shop}/equipo/${vendedor.id}/perfil-publico`, { visible: true, cargo: '' }, 'tienda')
+    await call('PUT', `/pymes/${shop}/equipo/${vendedor.id}/perfil-publico`, { visible: true, cargo: 'Vendedor', especialidad: 'x'.repeat(81) }, 'tienda')
+    await call('PUT', `/pymes/${shop}/equipo/no-existe/perfil-publico`, { visible: true, cargo: 'Vendedor' }, 'tienda')
+    await call('PUT', `/pymes/${shop}/equipo/${vendedor.id}/perfil-publico`, { visible: true, cargo: 'Vendedor' }, 'jefe')
+    await call('PUT', `/pymes/${vet}/equipo/${vendedor.id}/perfil-publico`, { visible: true, cargo: 'Vendedor' }, 'veterinaria')
+    await call('PUT', `/pymes/${shop}/equipo/${vendedor.id}/perfil-publico`, { visible: true, cargo: 'Vendedor', especialidad: 'Nutrición felina' }, 'tienda')
+    await call('GET', `/pymes/${shop}`)
+    await call('GET', `/pymes/${vet}`)
     await call('GET', `/pymes/${shop}/sucursales`, undefined, 'tienda')
     await call('DELETE', `/pymes/${shop}/sucursales/${valdivia.id}`, undefined, 'tienda')
     await call('GET', `/pymes/${shop}/equipo`, undefined, 'tienda')
@@ -847,6 +868,9 @@ test('suite: sucursales, equipo, publicidad, convenios y canjes, cobranza, cuent
     await call('POST', '/auth/restablecer', { token: invitacion, clave: 'vendedor123' })
     await call.login('vendedor', 'vendedor@petsuite.cl', 'vendedor123')
     await call('GET', '/pymes/mias', undefined, 'vendedor')
+    await call('GET', `/pymes/${shop}`)
+    await call('PUT', `/pymes/${shop}/equipo/${vendedor.id}/perfil-publico`, { visible: false, cargo: '' }, 'tienda')
+    await call('GET', `/pymes/${shop}`)
     await call('DELETE', `/pymes/${shop}/equipo/${vendedor.id}`, undefined, 'tienda')
     await call('DELETE', `/pymes/${shop}/equipo/${vendedor.id}`, undefined, 'tienda')
     await call('GET', '/pymes/mias', undefined, 'vendedor')
