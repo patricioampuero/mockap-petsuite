@@ -77,7 +77,7 @@ export type Convenio = {
   premios: { mes: string; otorgado_en: string }[]; creado_en: string
 }
 export type Canje = { id: string; convenio_id: string; sucursal_id: string | null; monto_clp: number | null; registrado_por: string; ocurrido_en: string }
-export type Correo = { id: string; para: string; asunto: string; cuerpo: string; tipo: 'bienvenida' | 'verificacion' | 'restablecer' | 'cuenta_creada' | 'cuenta_equipo' | 'aprobacion' | 'convenio' | 'cobranza' | 'privacidad' | 'premio' | 'aviso_qr'; enviado_en: string }
+export type Correo = { id: string; para: string; asunto: string; cuerpo: string; tipo: 'bienvenida' | 'verificacion' | 'restablecer' | 'cuenta_creada' | 'cuenta_equipo' | 'aprobacion' | 'convenio' | 'cobranza' | 'privacidad' | 'premio' | 'aviso_qr' | 'recordatorio_vacuna'; enviado_en: string }
 /** Evento contado por los límites de solicitudes (src/shared/limites.ts). */
 export type EventoLimite = { clave: string; ocurrido_en: string }
 /** Foto subida por un usuario (datos en base64). En la demo, la foto de la mascota se guarda como data: URL. */
@@ -139,8 +139,8 @@ export type Db = {
 }
 
 // v10: chat con quien encuentra una mascota. Los datos anteriores se descartan.
-export const STORAGE_KEY = 'petsuite-mock-db-v11'
-try { for (const old of ['petsuite-mock-db-v1', 'petsuite-mock-db-v2', 'petsuite-mock-db-v3', 'petsuite-mock-db-v4', 'petsuite-mock-db-v5', 'petsuite-mock-db-v6', 'petsuite-mock-db-v7', 'petsuite-mock-db-v8', 'petsuite-mock-db-v9', 'petsuite-mock-db-v10']) localStorage.removeItem(old) } catch { /* sin almacenamiento */ }
+export const STORAGE_KEY = 'petsuite-mock-db-v12'
+try { for (const old of ['petsuite-mock-db-v1', 'petsuite-mock-db-v2', 'petsuite-mock-db-v3', 'petsuite-mock-db-v4', 'petsuite-mock-db-v5', 'petsuite-mock-db-v6', 'petsuite-mock-db-v7', 'petsuite-mock-db-v8', 'petsuite-mock-db-v9', 'petsuite-mock-db-v10', 'petsuite-mock-db-v11']) localStorage.removeItem(old) } catch { /* sin almacenamiento */ }
 export const CLAVE_DEMO = 'petsuite123'
 export { VERSION_PRIVACIDAD }
 
@@ -227,9 +227,14 @@ function seed(): Db {
   const luna: MascotaRow = {
     id: uid(), tutor_id: tutor, nombre: 'Luna', especie: 'perro', raza: 'Labrador', sexo: 'hembra', fecha_nacimiento: null, foto_url: '/img/perro-retrato.jpg', ficha_version: 1, creado_en: t(),
     datos_clinicos: ficha({
-      vacunas: [{ nombre: 'Antirrábica', fecha: '2026-03-14', proxima: '2027-03-14' }],
+      // La Óctuple vence en 12 días: la clínica la ve en sus recordatorios cuando Ana le da acceso.
+      vacunas: [{ nombre: 'Antirrábica', fecha: '2026-03-14', proxima: '2027-03-14' }, { nombre: 'Óctuple', fecha: dayOffset(-353), proxima: dayOffset(12) }],
       alergias: [{ agente: 'Pollo', reaccion: 'Dermatitis', gravedad: 'moderada' }],
-      atenciones: [{ fecha: '2026-05-10', motivo: 'Control anual', notas: 'Sin hallazgos' }],
+      atenciones: [
+        { fecha: '2025-11-12', motivo: 'Control de peso', peso_kg: 27.4 },
+        { fecha: '2026-02-20', motivo: 'Control de peso', notas: 'Ajustar la ración', peso_kg: 28.9 },
+        { fecha: '2026-05-10', motivo: 'Control anual', notas: 'Sin hallazgos', peso_kg: 28.3 },
+      ],
       alertasCriticas: ['Requiere medicación diaria'],
     }),
   }

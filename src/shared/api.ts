@@ -85,7 +85,7 @@ export type FichaDatos = {
   vacunas: ({ id?: string; nombre: string; fecha: string; proxima?: string; notas?: string } & RegistroMeta)[]
   alergias: { agente: string; reaccion?: string; gravedad?: 'leve' | 'moderada' | 'grave' }[]
   tratamientos: ({ id?: string; descripcion: string; inicio?: string; fin?: string; notas?: string } & RegistroMeta)[]
-  atenciones: ({ id?: string; fecha: string; motivo: string; notas?: string } & RegistroMeta)[]
+  atenciones: ({ id?: string; fecha: string; motivo: string; notas?: string; peso_kg?: number } & RegistroMeta)[]
   alertasCriticas: string[]
 }
 

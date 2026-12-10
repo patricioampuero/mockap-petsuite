@@ -1513,3 +1513,41 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
   - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 64 de 64 y `git diff --check` correcto.
   - La paridad suma la atención (especie inválida, tipo inválido, guardado, campos que se conservan y lectura pública con lista blanca) y el perfil público del integrante (sin cargo, especialidad larga, inexistente, jefe de local sin permiso 403, otra Pyme 404, mostrar, ver con la cuenta pendiente y activa, y ocultar). `explore-search.test.mjs` suma los filtros, la búsqueda por atención y la dirección compartible.
   - Edge Chromium sobre la build de Pages: Explorar con «Urgencias 24 h» y la especie «Aves», y el perfil de la clínica, a 1366 y 390 px en claro y oscuro. Además, la dueña edita la atención y el perfil público del clínico (1366 claro y 390 oscuro), y el cambio se ve en `#local/<id>`. Sin errores de JavaScript ni desbordamiento horizontal. La revisión llevó a dos correcciones: los filtros recortaban las categorías y las casillas quedaban encima de su texto.
+
+### Perfil clínico, fase 2: recordatorios de vacunas, plantillas y peso
+
+- Fecha: 2026-12-10.
+- Rama: `efrax2/perfil-clinico-herramientas`, creada sobre `efrax2/perfil-clinico-publico`, que aún no está en `main`. Se fusiona después de ella.
+- Archivos agregados: `backend/db/migrations/017_recordatorio_vacuna.sql`, `src/shared/clinica.ts`, `src/shared/clinica.test.mjs`, `src/shared/peso-chart.tsx` y `src/modules/clinical/plantillas.ts`.
+- Archivos modificados:
+  - API: `backend/api/ficha.ts` y `backend/api/auth.ts`.
+  - Mock: `src/mock/server.ts` y `src/mock/db.ts` (clave `petsuite-mock-db-v12`).
+  - Compartidos: `src/shared/api.ts` y `src/shared/limites.ts`.
+  - Interfaz: `src/modules/clinical/clinical.tsx`, `src/modules/tutor/tutor.tsx` y `src/styles/design-pro.css`.
+  - Pruebas: `backend/api/paridad.test.mjs` y `package.json`.
+  - Bitácora: `Agents.md`.
+- Cambio realizado:
+  - **Peso.** Una atención puede llevar `peso_kg`, de 0,05 a 200 kg. `POST` y `PATCH /mascotas/:id/registros` lo aceptan solo en atenciones; en una vacuna o un tratamiento responden 400. Si el `PATCH` de una atención no lo trae, el peso se quita. Va dentro de la ficha (JSONB), sin columnas nuevas.
+  - **Curva de peso.** La ficha que abre la clínica y la del tutor (Mis mascotas) muestran «Peso (kg) por fecha de atención»: el último peso con su cambio desde el anterior, la línea con detalle al pasar el cursor o al enfocar cada punto con el teclado, y una tabla con todos los registros. Las atenciones anuladas no cuentan.
+  - **Plantillas.** El formulario de la clínica ofrece ocho registros comunes (control sano, consulta digestiva y dermatológica; Óctuple, Antirrábica y Triple felina con la próxima dosis a 12 meses; desparasitación y antibiótico). Llenan el tipo, el título, las notas y la próxima dosis, y la clínica ajusta lo que necesite. Es solo interfaz.
+  - **Recordatorios de vacunas.**
+    - `GET /mascotas/accesibles` suma `proxima_vacuna` (nombre y fecha). De cada vacuna cuenta solo la dosis más reciente no anulada. El historial no viaja en la lista.
+    - En el Inicio y en Pacientes, el panel «Vacunas por vencer» lista las dosis que vencen en 30 días o ya vencieron.
+    - «Avisar al tutor» (`POST /mascotas/:id/recordatorio-vacuna`) le envía un correo con solo la mascota, la vacuna y la fecha. Lo puede usar el personal clínico con acceso vigente, de lectura o de registro. Responde 403 a otros, 404 si la mascota no existe y 422 si no hay una dosis por vencer.
+    - Límite en `src/shared/limites.ts`: un aviso por mascota cada 7 días, venga de la clínica que venga.
+  - **Migración 017**: el tipo de correo `recordatorio_vacuna`.
+  - Demo: Luna tiene tres pesos y una Óctuple que vence en 12 días. La clínica la ve cuando Ana le da acceso.
+- Motivo: fase 2 de las herramientas del clínico, pedidas por el usuario.
+- Pendiente: aplicar las migraciones 015, 016 y 017 en la base real y en la de la demo antes de fusionar (`npm run db:migrate` y `node --env-file=.env.production.local backend/db/migrate.mjs`). Sin la 017, «Avisar al tutor» responde con error en el API real. En esta sesión no hay archivos `.env` con las conexiones, así que no se aplicaron.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 68 de 68 y `git diff --check` correcto.
+  - `clinica.test.mjs` (nuevo) prueba la próxima vacuna (dosis más reciente, anuladas, sin próxima fecha), los días que faltan, los pesos y el texto del correo.
+  - La paridad suma, en ambos backends:
+    - el peso en vacunas (400), en cero o como texto (400), el guardado y su edición;
+    - el recordatorio antes del acceso (403), del tutor (403), de una mascota inexistente (404), sin vacuna por vencer (422), el aviso enviado, la repetición (429) y el correo en la bandeja.
+  - Edge sobre la build de Pages, a 1366 y 390 px en claro y oscuro:
+    - Ana ve la curva de Luna.
+    - La clínica ve «Luna · Óctuple, vence en 12 días» y envía el aviso, que llega a la bandeja.
+    - En la ficha, la plantilla Antirrábica propone la próxima dosis a un año. Una atención con 29,1 kg suma el cuarto punto a la curva, y el detalle aparece al pasar el cursor.
+    - Sin errores de JavaScript ni desbordamiento horizontal.
+    - La revisión llevó a mover el detalle debajo del punto cuando tapaba el título.

@@ -14,6 +14,7 @@ import { avisarAsesores, baseApp, emitirToken, enviarCorreo, registerSuiteRoutes
 import { avisoSolicitud, correoPagoMercadoPago, correoSolicitudPlan, PAGO_LO_CONFIRMA_MP, REFERENCIA_PAGO_SIMULADO, SIN_PAGO_MP, urlPagoSimulado } from '../shared/pagos'
 import { CLAVE_ACTUAL_INCORRECTA, CORREO_SIN_CONFIRMAR, SEGUNDOS_ENTRE_ENVIOS, cambiarClaveSchema, correoRestablecer, correoVerificacion, perfilSchema } from '../shared/cuentas'
 import { correoAvisoQr } from '../shared/avisos'
+import { correoRecordatorioVacuna, diasHasta, DIAS_RECORDATORIO, PESO_SOLO_ATENCION, pesoKgSchema, proximaVacuna, SIN_VACUNA_POR_VENCER } from '../shared/clinica'
 import { CONSULTAS_NO_DISPONIBLES, FICHA_PUBLICA_SIN_DUENO } from '../shared/fichas'
 import { desdeBase64, IMAGEN_AJENA, IMAGEN_INVALIDA, IMAGEN_PESADA, IMAGENES_AGOTADAS, MAX_IMAGENES_POR_USUARIO, revisarImagen } from '../shared/imagenes'
 import { limitesDe, mensajeDemasiados, STATUS_DEMASIADOS, sumaEvento, type Limite } from '../shared/limites'
@@ -174,7 +175,7 @@ const fichaSchema = z.object({
   vacunas: z.array(z.object({ id: z.string().optional(), nombre: z.string().max(80), fecha: z.string().max(10), proxima: z.string().max(10).optional(), notas: z.string().max(500).optional(), ...meta })).max(100).default([]),
   alergias: z.array(z.object({ agente: z.string().max(80), reaccion: z.string().max(120).optional(), gravedad: z.enum(['leve', 'moderada', 'grave']).optional() })).max(50).default([]),
   tratamientos: z.array(z.object({ id: z.string().optional(), descripcion: z.string().max(200), inicio: z.string().max(10).optional(), fin: z.string().max(10).optional(), notas: z.string().max(500).optional(), ...meta })).max(100).default([]),
-  atenciones: z.array(z.object({ id: z.string().optional(), fecha: z.string().max(10), motivo: z.string().max(200), notas: z.string().max(500).optional(), ...meta })).max(200).default([]),
+  atenciones: z.array(z.object({ id: z.string().optional(), fecha: z.string().max(10), motivo: z.string().max(200), notas: z.string().max(500).optional(), peso_kg: pesoKgSchema.optional(), ...meta })).max(200).default([]),
   alertasCriticas: z.array(z.string().max(200)).max(20).default([]),
 })
 
@@ -326,7 +327,7 @@ on('GET', '/mascotas/accesibles', req => {
   const mias = new Set(clinicasDe(u).map(p => p.id))
   return db.accesos.filter(a => mias.has(a.pyme_id) && vigente(a)).flatMap(a => {
     const m = db.mascotas.find(x => x.id === a.mascota_id)
-    return m ? [{ id: m.id, nombre: m.nombre, especie: m.especie, raza: m.raza, foto_url: m.foto_url, tutor: nombreUsuario(m.tutor_id), permiso: a.permiso, vigente_hasta: a.vigente_hasta, alertas: m.datos_clinicos.alertasCriticas }] : []
+    return m ? [{ id: m.id, nombre: m.nombre, especie: m.especie, raza: m.raza, foto_url: m.foto_url, tutor: nombreUsuario(m.tutor_id), permiso: a.permiso, vigente_hasta: a.vigente_hasta, alertas: m.datos_clinicos.alertasCriticas, proxima_vacuna: proximaVacuna(m.datos_clinicos) }] : []
   }).sort((a, b) => a.nombre.localeCompare(b.nombre))
 })
 
@@ -375,7 +376,7 @@ on('PUT', '/mascotas/:id/ficha', req => {
 })
 
 // ---------- Registros clínicos con autoría ----------
-type Registro = { id?: string; fecha?: string; inicio?: string; nombre?: string; motivo?: string; descripcion?: string; notas?: string; proxima?: string; registrado_por?: string; clinica?: string; anulado?: { motivo: string; en: string } }
+type Registro = { id?: string; fecha?: string; inicio?: string; nombre?: string; motivo?: string; descripcion?: string; notas?: string; proxima?: string; peso_kg?: number; registrado_por?: string; clinica?: string; anulado?: { motivo: string; en: string } }
 const registrosDe = (f: FichaDatos): Registro[] => [...f.vacunas, ...f.atenciones, ...f.tratamientos]
 
 // Los registros de una clínica solo los cambia esa clínica: el tutor no puede editarlos, borrarlos ni firmar como clínica.
@@ -405,6 +406,7 @@ const registroSchema = z.object({
   titulo: z.string().trim().min(3, 'Describe el registro').max(200),
   notas: z.string().trim().max(500).optional(),
   proxima: fecha.optional(),
+  peso_kg: pesoKgSchema.optional(),
 })
 
 function versionOk(m: MascotaRow, version: number) {
@@ -414,12 +416,13 @@ function versionOk(m: MascotaRow, version: number) {
 on('POST', '/mascotas/:id/registros', req => {
   const [m, clinica] = clinicaConEscritura(req)
   const d = parse(registroSchema, req.body)
+  if (d.peso_kg !== undefined && d.tipo !== 'atencion') fail(400, PESO_SOLO_ATENCION)
   versionOk(m, d.version)
   const firma = { id: uid(), registrado_por: clinica.id, clinica: clinica.nombre_comercial, ...(d.notas ? { notas: d.notas } : {}) }
   const f = m.datos_clinicos
   if (d.tipo === 'vacuna') f.vacunas.push({ ...firma, nombre: d.titulo, fecha: d.fecha, ...(d.proxima ? { proxima: d.proxima } : {}) })
   else if (d.tipo === 'tratamiento') f.tratamientos.push({ ...firma, descripcion: d.titulo, inicio: d.fecha })
-  else f.atenciones.push({ ...firma, motivo: d.titulo, fecha: d.fecha })
+  else f.atenciones.push({ ...firma, motivo: d.titulo, fecha: d.fecha, ...(d.peso_kg !== undefined ? { peso_kg: d.peso_kg } : {}) })
   m.ficha_version += 1
   return { id: m.id, datos_clinicos: m.datos_clinicos, version: m.ficha_version }
 })
@@ -437,9 +440,10 @@ on('PATCH', '/mascotas/:id/registros/:rid', req => {
   const d = parse(registroSchema.omit({ tipo: true }), req.body)
   versionOk(m, d.version)
   const r = registroPropio(m, clinica, req.params.rid)
+  if (d.peso_kg !== undefined && !('motivo' in r)) fail(400, PESO_SOLO_ATENCION)
   if ('nombre' in r) { r.nombre = d.titulo; r.fecha = d.fecha; if (d.proxima) r.proxima = d.proxima; else delete r.proxima }
   else if ('descripcion' in r) { r.descripcion = d.titulo; r.inicio = d.fecha }
-  else { r.motivo = d.titulo; r.fecha = d.fecha }
+  else { r.motivo = d.titulo; r.fecha = d.fecha; if (d.peso_kg !== undefined) r.peso_kg = d.peso_kg; else delete r.peso_kg }
   if (d.notas) r.notas = d.notas; else delete r.notas
   m.ficha_version += 1
   return { id: m.id, datos_clinicos: m.datos_clinicos, version: m.ficha_version }
@@ -454,6 +458,22 @@ on('POST', '/mascotas/:id/registros/:rid/anular', req => {
   r.anulado = { motivo: d.motivo, en: now() }
   m.ficha_version += 1
   return { id: m.id, datos_clinicos: m.datos_clinicos, version: m.ficha_version }
+})
+
+// Recordatorio de vacuna: la clínica con acceso vigente (lectura o registro) avisa al tutor por correo.
+// Solo dice la mascota, la vacuna y la fecha. Un aviso por mascota cada 7 días (src/shared/limites.ts).
+on('POST', '/mascotas/:id/recordatorio-vacuna', req => {
+  const [u, m] = accesoFicha(req)
+  if (u.rol !== 'clinico') return fail(403, 'Solo la clínica envía recordatorios')
+  const mias = new Set(clinicasDe(u).map(p => p.id))
+  const acceso = db.accesos.filter(a => a.mascota_id === m.id && mias.has(a.pyme_id) && vigente(a)).sort((a, b) => a.pyme_id.localeCompare(b.pyme_id))[0]
+  const clinica = db.pymes.find(p => p.id === acceso.pyme_id)!
+  const vacuna = proximaVacuna(m.datos_clinicos)
+  if (!vacuna || diasHasta(vacuna.fecha) > DIAS_RECORDATORIO) return fail(422, SIN_VACUNA_POR_VENCER)
+  const tutor = db.usuarios.find(x => x.id === m.tutor_id)!
+  const c = correoRecordatorioVacuna(tutor.nombre_visible, m.nombre, clinica.nombre_comercial, vacuna, baseApp())
+  enviarCorreo(tutor.correo, c.asunto, c.cuerpo, 'recordatorio_vacuna')
+  return { enviado: true, vacuna: vacuna.nombre, fecha: vacuna.fecha }
 })
 
 on('POST', '/mascotas/:id/medallas', req => {

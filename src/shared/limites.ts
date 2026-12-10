@@ -11,6 +11,7 @@ export const STATUS_DEMASIADOS = 429
 function espera(segundos: number) {
   if (segundos < 3600) return `${Math.round(segundos / 60)} minutos`
   if (segundos === 3600) return 'una hora'
+  if (segundos >= 172_800) return `${Math.round(segundos / 86_400)} días`
   return `${Math.round(segundos / 3600)} horas`
 }
 export const mensajeDemasiados = (segundos: number) => `Demasiados intentos. Espera ${espera(segundos)} y vuelve a intentarlo.`
@@ -48,6 +49,9 @@ export function limitesDe(method: string, path: string, body: unknown, cliente: 
   // Chat de quien encontró una mascota (sin cuenta): además, 30 mensajes por chat cada hora.
   const hallazgo = /^\/qr-chat\/([^/]+)\/mensajes$/.exec(path)
   if (hallazgo) return { reglas: [{ clave: `chat-qr:${hallazgo[1]}`, max: 30, segundos: 3600 }, { clave: `chat:${cliente}`, max: 60, segundos: 3600 }], cuenta: 'exito' }
+  // Recordatorio de vacuna de la clínica al tutor: uno por mascota cada 7 días, venga de la clínica que venga.
+  const recordatorio = /^\/mascotas\/([^/]+)\/recordatorio-vacuna$/.exec(path)
+  if (recordatorio) return { reglas: [{ clave: `recordatorio:${recordatorio[1]}`, max: 1, segundos: 604_800 }], cuenta: 'exito' }
   const qr = /^\/qr\/([^/]+)\/mensajes$/.exec(path)
   if (qr) {
     return { reglas: [{ clave: `qr:${qr[1]}:${cliente}`, max: 5, segundos: 3600 }, { clave: `qr:${qr[1]}`, max: 30, segundos: 86_400 }], cuenta: 'exito' }

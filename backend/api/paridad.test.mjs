@@ -242,6 +242,7 @@ test('Ficha Única: mascotas, accesos clínicos, registros con autoría, medalla
 
     // Acceso clínico temporal.
     await call('GET', '/mascotas/accesibles', undefined, 'clinico')
+    await call('POST', `/mascotas/${luna}/recordatorio-vacuna`, {}, 'clinico')
     await call('GET', `/mascotas/${luna}/ficha`, undefined, 'clinico')
     await call('POST', `/mascotas/${luna}/accesos`, { pyme_id: tienda, permiso: 'escritura', dias: 7 }, 'tutor')
     await call('POST', `/mascotas/${luna}/accesos`, { pyme_id: vet, permiso: 'escritura', dias: 31 }, 'tutor')
@@ -252,12 +253,28 @@ test('Ficha Única: mascotas, accesos clínicos, registros con autoría, medalla
     await call('GET', '/mascotas/accesibles', undefined, 'clinico')
     const { data: vistaClinica } = await call('GET', `/mascotas/${luna}/ficha`, undefined, 'clinico')
 
+    // Recordatorio de vacuna: solo la clínica con acceso, solo si una dosis vence en 30 días, uno por mascota cada 7 días.
+    await call('POST', `/mascotas/${luna}/recordatorio-vacuna`, {}, 'tutor')
+    await call('POST', `/mascotas/${luna}/recordatorio-vacuna`, {}, 'tutor2')
+    await call('POST', '/mascotas/00000000-0000-4000-8000-000000000000/recordatorio-vacuna', {}, 'clinico')
+    await call('POST', `/mascotas/${michi.id}/accesos`, { pyme_id: vet, permiso: 'lectura', dias: 7 }, 'tutor')
+    await call('POST', `/mascotas/${michi.id}/recordatorio-vacuna`, {}, 'clinico')
+    await call('POST', `/mascotas/${luna}/recordatorio-vacuna`, {}, 'clinico')
+    await call('POST', `/mascotas/${luna}/recordatorio-vacuna`, {}, 'clinico')
+    await call.login('admin', 'admin@petsuite.cl')
+    await call('GET', '/admin/correos', undefined, 'admin', { comparar: lista => lista.filter(c => c.tipo === 'recordatorio_vacuna') })
+
     // Registros firmados por la clínica.
     await call('POST', `/mascotas/${luna}/registros`, { version: vistaClinica.version - 1, tipo: 'vacuna', fecha: '2026-10-01', titulo: 'Óctuple' }, 'clinico')
     await call('POST', `/mascotas/${luna}/registros`, { version: vistaClinica.version, tipo: 'vacuna', fecha: 'ayer', titulo: 'Óctuple' }, 'clinico')
     await call('POST', `/mascotas/${luna}/registros`, { version: vistaClinica.version, tipo: 'vacuna', fecha: '2026-10-01', titulo: 'Óctuple' }, 'tutor')
     const { data: r1 } = await call('POST', `/mascotas/${luna}/registros`, { version: vistaClinica.version, tipo: 'vacuna', fecha: '2026-10-01', titulo: 'Óctuple', proxima: '2027-10-01', notas: 'Sin reacción' }, 'clinico')
-    const { data: r2 } = await call('POST', `/mascotas/${luna}/registros`, { version: r1.version, tipo: 'atencion', fecha: '2026-10-02', titulo: 'Control de cadera' }, 'clinico')
+    // Peso: solo en atenciones, entre 0,05 y 200 kg.
+    await call('POST', `/mascotas/${luna}/registros`, { version: r1.version, tipo: 'vacuna', fecha: '2026-10-02', titulo: 'Leptospira', peso_kg: 30 }, 'clinico')
+    await call('POST', `/mascotas/${luna}/registros`, { version: r1.version, tipo: 'atencion', fecha: '2026-10-02', titulo: 'Control', peso_kg: 0 }, 'clinico')
+    await call('POST', `/mascotas/${luna}/registros`, { version: r1.version, tipo: 'atencion', fecha: '2026-10-02', titulo: 'Control', peso_kg: 'mucho' }, 'clinico')
+    const { data: r2 } = await call('POST', `/mascotas/${luna}/registros`, { version: r1.version, tipo: 'atencion', fecha: '2026-10-02', titulo: 'Control de cadera', peso_kg: 31.2 }, 'clinico')
+    const atencion = r2.datos_clinicos.atenciones.at(-1)
     const { data: r3 } = await call('POST', `/mascotas/${luna}/registros`, { version: r2.version, tipo: 'tratamiento', fecha: '2026-10-02', titulo: 'Antiinflamatorio 5 días', notas: 'Con comida' }, 'clinico')
     const vacuna = r3.datos_clinicos.vacunas.at(-1)
 
@@ -272,11 +289,13 @@ test('Ficha Única: mascotas, accesos clínicos, registros con autoría, medalla
 
     await call('PATCH', `/mascotas/${luna}/registros/${vacuna.id}`, { version: r3.version, fecha: '2026-10-01', titulo: 'Óctuple refuerzo' }, 'clinico')
     const { data: r5 } = await call('PATCH', `/mascotas/${luna}/registros/${vacuna.id}`, { version: r4.version, fecha: '2026-10-01', titulo: 'Óctuple refuerzo' }, 'clinico')
+    await call('PATCH', `/mascotas/${luna}/registros/${vacuna.id}`, { version: r5.version, fecha: '2026-10-01', titulo: 'Óctuple refuerzo', peso_kg: 10 }, 'clinico')
     await call('PATCH', `/mascotas/${luna}/registros/no-existe`, { version: r5.version, fecha: '2026-10-01', titulo: 'Nada' }, 'clinico')
     await call('PATCH', `/mascotas/${luna}/registros/propia-1`, { version: r5.version, fecha: '2026-10-01', titulo: 'Nada' }, 'clinico')
     await call('POST', `/mascotas/${luna}/registros/${vacuna.id}/anular`, { version: r5.version, motivo: 'no' }, 'clinico')
     const { data: r6 } = await call('POST', `/mascotas/${luna}/registros/${vacuna.id}/anular`, { version: r5.version, motivo: 'Registrada en la mascota equivocada' }, 'clinico')
     await call('PATCH', `/mascotas/${luna}/registros/${vacuna.id}`, { version: r6.version, fecha: '2026-10-01', titulo: 'Otra' }, 'clinico')
+    await call('PATCH', `/mascotas/${luna}/registros/${atencion.id}`, { version: r6.version, fecha: '2026-10-02', titulo: 'Control de cadera', peso_kg: 30.8 }, 'clinico')
 
     await call('DELETE', `/mascotas/${luna}/accesos/${acceso.id}`, undefined, 'tutor')
     await call('DELETE', `/mascotas/${luna}/accesos/${acceso.id}`, undefined, 'tutor')
