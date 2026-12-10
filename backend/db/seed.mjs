@@ -75,6 +75,8 @@ export async function filas(db) {
     ['conversaciones', db.conversaciones ?? []],
     ['mensajes_chat', db.mensajes_chat ?? []],
     // El mock guarda el enlace de quien encontró la mascota tal cual; la base, su SHA-256.
+    ['adjuntos_clinicos', (db.adjuntos_clinicos ?? []).map(a => ({ ...a, datos: a.datos ? Buffer.from(a.datos, 'base64') : Buffer.alloc(1) }))],
+    ['certificados', (db.certificados ?? []).map(c => ({ ...c, contenido: JSON.stringify(c.contenido) }))],
     ['secretos_chat', (db.secretos_chat ?? []).map(({ secreto, ...s }) => ({ ...s, secreto_hash: createHash('sha256').update(secreto).digest() }))],
   ]
 }

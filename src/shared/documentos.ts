@@ -1,5 +1,6 @@
 // Documentos con que un negocio respalda su validación: reglas compartidas por el mock, el API y la interfaz.
 // El asesor los revisa antes de aprobar el alta; el sello «Validado por PetSuite» dice que se revisaron.
+import { z } from 'zod'
 
 export const TIPOS_DOCUMENTO = ['patente_comercial', 'resolucion_sanitaria', 'constitucion_sociedad'] as const
 export type TipoDocumento = typeof TIPOS_DOCUMENTO[number]
@@ -17,6 +18,14 @@ export const MAX_BYTES_DOCUMENTO_DEMO = 300_000
 
 export const DOCUMENTO_INVALIDO = 'El archivo debe ser un PDF, JPG o PNG'
 export const DOCUMENTO_PESADO = 'El archivo pesa más de 2 MB: escanéalo con menos resolución o súbelo como foto'
+/** Archivo subido en base64: un documento de validación o un adjunto de la ficha (PDF, JPG o PNG de hasta 2 MB). */
+export const archivoSchema = z.object({
+  nombre: z.string().trim().min(1, 'Falta el nombre del archivo').max(200),
+  mime: z.string().max(40),
+  // El cuerpo HTTP ya limita a 3 MB; el tamaño real del archivo lo revisa revisarDocumento (413).
+  datos: z.string().max(3_000_000, DOCUMENTO_PESADO),
+})
+
 export const DOCUMENTO_NO_ENCONTRADO = 'Documento no encontrado'
 /** Los documentos son de la empresa: un jefe de local o el personal clínico no los ve ni los cambia. */
 export const SOLO_DUENO_DOCUMENTOS = 'Los documentos de validación los gestiona el dueño del negocio'

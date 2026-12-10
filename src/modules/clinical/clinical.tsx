@@ -10,6 +10,7 @@ import { useModalFocus } from '../../shared/accessibility'
 import { DIAS_RECORDATORIO, diasHasta, pesosDe } from '../../shared/clinica'
 import { PesoChart } from '../../shared/peso-chart'
 import { PLANTILLAS, sumarMeses } from './plantillas'
+import { AdjuntosRegistro, CertificadosFicha, useAdjuntos } from './certificados'
 
 type Paciente = { id: string; nombre: string; especie: string; raza: string | null; foto_url?: string | null; tutor: string; permiso: 'lectura' | 'escritura'; vigente_hasta: string; alertas: string[] | null; proxima_vacuna?: { nombre: string; fecha: string } | null }
 type FichaResp = { id: string; datos_clinicos: FichaDatos; version: number }
@@ -63,7 +64,7 @@ export function ClinicalArea({ active }: { active: string }) {
       {patients && list.length === 0 && <EmptyState title="Sin pacientes compartidos" description="El tutor puede otorgarte acceso temporal desde la ficha de su mascota." />}
       {list.length > 0 && shown.length === 0 && <EmptyState title="Sin pacientes para este filtro" description="Prueba otra búsqueda o revisa todos los accesos." action="Ver todos" onAction={() => { setQuery(''); setFiltro('Todos') }} />}</div>
     {patients && <VaccineReminders pacientes={list} />}
-    {open && <FichaModal paciente={open} clinicaId={pyme.id} onClose={() => { setOpen(null); void loadPatients() }} />}
+    {open && <FichaModal paciente={open} clinicaId={pyme.id} clinicaNombre={pyme.nombre_comercial} onClose={() => { setOpen(null); void loadPatients() }} />}
   </section>
 }
 
@@ -91,8 +92,9 @@ function VaccineReminders({ pacientes }: { pacientes: Paciente[] }) {
 
 const vacio = () => ({ tipo: 'atencion' as Tipo, fecha: new Date().toISOString().slice(0, 10), titulo: '', notas: '', proxima: '', peso: '' })
 
-function FichaModal({ paciente, clinicaId, onClose }: { paciente: Paciente; clinicaId: string; onClose: () => void }) {
+function FichaModal({ paciente, clinicaId, clinicaNombre, onClose }: { paciente: Paciente; clinicaId: string; clinicaNombre: string; onClose: () => void }) {
   useModalFocus(onClose)
+  const { adjuntos, reload: recargarAdjuntos } = useAdjuntos(paciente.id)
   const [ficha, setFicha] = useState<FichaResp | null>(null)
   const [error, setError] = useState('')
   const [form, setForm] = useState(vacio)
@@ -137,9 +139,10 @@ function FichaModal({ paciente, clinicaId, onClose }: { paciente: Paciente; clin
       <div className="section-heading"><h3>Historial</h3></div>
       <div className="medical-timeline">{eventosDe(d).map((e, i) => {
         const propio = escribe && e.registrado_por === clinicaId && !e.anulado
-        return <div className={e.anulado ? 'medical-event is-void' : 'medical-event'} key={e.id || `${e.tipo}${i}`}><div><span>{tipoLabel[e.tipo]}{e.fecha ? ` · ${e.fecha}` : ''}</span><strong>{e.titulo}</strong>{e.notas && <p>{e.notas}</p>}{e.proxima && <p>Próxima dosis: {fechaCorta(e.proxima)}</p>}{e.peso_kg !== undefined && <p>Peso: {e.peso_kg.toLocaleString('es-CL')} kg</p>}<small className="event-author">{e.clinica ? `Registrado por ${e.clinica}` : 'Registrado por el tutor'}{e.anulado ? ` · Anulado: ${e.anulado.motivo}` : ''}</small></div>
+        return <div className={e.anulado ? 'medical-event is-void' : 'medical-event'} key={e.id || `${e.tipo}${i}`}><div><span>{tipoLabel[e.tipo]}{e.fecha ? ` · ${e.fecha}` : ''}</span><strong>{e.titulo}</strong>{e.notas && <p>{e.notas}</p>}{e.proxima && <p>Próxima dosis: {fechaCorta(e.proxima)}</p>}{e.peso_kg !== undefined && <p>Peso: {e.peso_kg.toLocaleString('es-CL')} kg</p>}<small className="event-author">{e.clinica ? `Registrado por ${e.clinica}` : 'Registrado por el tutor'}{e.anulado ? ` · Anulado: ${e.anulado.motivo}` : ''}</small><AdjuntosRegistro mascotaId={paciente.id} registroId={e.id} adjuntos={adjuntos} puedeSubir={propio} onSubido={() => void recargarAdjuntos()} /></div>
           {propio && <div className="event-actions"><button className="text-button" onClick={() => editar(e)}><Pencil size={14} /> Editar</button><button className="text-button danger-text" onClick={() => { setEditando(null); setAnulando(e); setMotivo('') }}>Anular</button></div>}</div>
       })}</div>
+      <CertificadosFicha mascotaId={paciente.id} clinica={escribe ? clinicaNombre : undefined} />
       {anulando && <form className="void-form" onSubmit={anular} noValidate><p><strong>Anular «{anulando.titulo}»</strong><br /><small>El registro queda tachado con el motivo, visible para el tutor. No se borra.</small></p><label>Motivo<input value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ej. registrado en la mascota equivocada" /></label><div className="modal-actions"><button type="button" className="secondary" onClick={() => setAnulando(null)}>Cancelar</button><button className="primary">Anular registro</button></div></form>}
       {escribe ? <form className="settings-form-grid" onSubmit={submit} noValidate>
         {editando ? <p className="form-note">Editando «{editando.titulo}»</p>

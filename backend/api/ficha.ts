@@ -98,7 +98,7 @@ on('PATCH', '/mascotas/:id', async req => {
 })
 
 // Tutor dueño, o personal clínico de una veterinaria con acceso vigente.
-async function accesoFicha(req: Req, bloquear = false): Promise<[Usuario, Mascota, 'lectura' | 'escritura']> {
+export async function accesoFicha(req: Req, bloquear = false): Promise<[Usuario, Mascota, 'lectura' | 'escritura']> {
   const u = await auth(req, 'tutor', 'clinico')
   const m = await mascotaPorId(req.sql, req.params.id, bloquear)
   if (!m) return fail(404, 'Mascota no encontrada')
@@ -149,7 +149,7 @@ function protegerRegistrosClinicos(prev: FichaDatos, next: FichaDatos) {
   for (const r of registrosDe(next)) if (r.registrado_por && !antes.has(r.id ?? '')) { delete r.registrado_por; delete r.clinica; delete r.anulado }
 }
 
-async function clinicaConEscritura(req: Req): Promise<[Mascota, { id: string; nombre_comercial: string }]> {
+export async function clinicaConEscritura(req: Req): Promise<[Mascota, { id: string; nombre_comercial: string }]> {
   const [u, m, permiso] = await accesoFicha(req, true)
   if (u.rol !== 'clinico' || permiso !== 'escritura') return fail(403, 'Necesitas acceso de registro a esta ficha')
   const clinica = await una<{ id: string; nombre_comercial: string }>(req.sql, `select p.id, p.nombre_comercial from accesos a
@@ -182,7 +182,7 @@ on('POST', '/mascotas/:id/registros', async req => {
   return guardarFicha(req.sql, m, f)
 })
 
-function registroPropio(m: Mascota, clinicaId: string, rid: string) {
+export function registroPropio(m: Mascota, clinicaId: string, rid: string) {
   const r = registrosDe(m.datos_clinicos).find(x => x.id === rid)
   if (!r) return fail(404, 'Registro no encontrado')
   if (r.registrado_por !== clinicaId) return fail(403, 'Solo puedes cambiar los registros de tu clínica')

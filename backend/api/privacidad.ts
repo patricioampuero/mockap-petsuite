@@ -33,6 +33,8 @@ on('GET', '/privacidad/mis-datos', async req => {
     cuenta: { ...u, correo_verificado_en: verificado?.correo_verificado_en ?? null, consentimientos: privacidad.consentimientos, suspension: suspension ?? null },
     mascotas,
     accesos_otorgados: await req.sql('select p.nombre_comercial as clinica, a.permiso, a.vigente_hasta, a.revocado_en from accesos a join pymes p on p.id = a.pyme_id where a.otorgado_por = $1 order by a.vigente_hasta', [u.id]),
+    certificados: await req.sql('select m.nombre as mascota, c.tipo, c.codigo, c.clinica, c.veterinario, c.emitido_en, c.anulado_en from certificados c join mascotas m on m.id = c.mascota_id where m.tutor_id = $1 order by c.emitido_en', [u.id]),
+    adjuntos_clinicos: await req.sql('select m.nombre as mascota, a.nombre, a.clinica, a.subido_en from adjuntos_clinicos a join mascotas m on m.id = a.mascota_id where m.tutor_id = $1 order by a.subido_en', [u.id]),
     publicaciones: await req.sql('select tipo, texto, creado_en, estado from publicaciones where autor_id = $1 order by creado_en', [u.id]),
     comentarios: await req.sql('select texto, creado_en, estado from comentarios where autor_id = $1 order by creado_en', [u.id]),
     consultas_a_negocios: await req.sql('select p.nombre_comercial as negocio, c.mensaje, c.respuesta, c.creado_en from contactos_pymes c join pymes p on p.id = c.pyme_id where c.remitente_id = $1 order by c.creado_en', [u.id]),

@@ -1551,3 +1551,52 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
     - En la ficha, la plantilla Antirrábica propone la próxima dosis a un año. Una atención con 29,1 kg suma el cuarto punto a la curva, y el detalle aparece al pasar el cursor.
     - Sin errores de JavaScript ni desbordamiento horizontal.
     - La revisión llevó a mover el detalle debajo del punto cuando tapaba el título.
+
+### Perfil clínico, fase 3: certificados con QR y adjuntos
+
+- Fecha: 2026-12-10.
+- Rama: `efrax2/perfil-clinico-certificados`, creada sobre `efrax2/perfil-clinico-herramientas`, que aún no está en `main`. Se fusiona después de ella.
+- Archivos agregados: `backend/db/migrations/018_certificados_y_adjuntos.sql`, `backend/api/certificados.ts`, `src/mock/certificados.ts`, `src/shared/certificados.ts`, `src/shared/certificados.test.mjs` y `src/modules/clinical/certificados.tsx`.
+- Archivos modificados:
+  - API: `backend/api/ficha.ts` (exporta los permisos de la ficha), `backend/api/index.ts`, `backend/api/privacidad.ts` y `backend/http.mjs`.
+  - Mock: `src/mock/server.ts`, `src/mock/suite.ts` y `src/mock/db.ts` (clave `petsuite-mock-db-v13`).
+  - Base: `backend/db/seed.mjs`.
+  - Compartidos: `src/shared/documentos.ts` (`archivoSchema`, compartido con los adjuntos).
+  - Interfaz: `src/App.tsx`, `src/modules/clinical/clinical.tsx`, `src/modules/tutor/tutor.tsx` y `src/styles/design-pro.css`.
+  - Pruebas: `backend/api/paridad.test.mjs` y `package.json`.
+  - Bitácora: `Agents.md`.
+- Cambio realizado:
+  - **Certificados.** La clínica con acceso de registro emite un certificado de vacunación o de salud, con observaciones opcionales (`POST /mascotas/:id/certificados`).
+    - Cada certificado guarda una copia de los datos al emitirse: la mascota (nombre, especie, raza, sexo y nacimiento) y, en el de vacunación, las dosis vigentes. Si después se edita la ficha, el certificado no cambia.
+    - No incluye alergias, condiciones, medicamentos ni datos del tutor.
+    - Uno de vacunación sin vacunas vigentes responde 422.
+  - **Verificación pública** en `#certificado/<código>` (`GET /certificados/:codigo`), sin sesión.
+    - El código es aleatorio, de 32 caracteres.
+    - La respuesta es una lista blanca: tipo, mascota, vacunas, observaciones, clínica, veterinario, fecha y si está anulado. No lleva ids ni el motivo de la anulación.
+    - La página muestra «Certificado válido» o «Certificado anulado: ya no es válido», un QR que vuelve a la misma dirección y los botones Imprimir y Compartir enlace. Impreso sale en blanco y negro, sin los botones.
+  - **Anular.** Solo la clínica que lo emitió puede anularlo, indicando un motivo (`POST …/certificados/:cid/anular`). El certificado no se borra y la verificación pública muestra que ya no es válido.
+  - **Lista.** El tutor y las clínicas con acceso ven los certificados de la mascota (`GET /mascotas/:id/certificados`), con «Ver e imprimir». La clínica además los emite y anula desde la ficha del paciente.
+  - **Adjuntos.**
+    - La clínica adjunta a sus registros vigentes un PDF, JPG o PNG de hasta 2 MB: exámenes, informes o recetas (`POST /mascotas/:id/registros/:rid/adjuntos`).
+    - Se aplican las mismas reglas que a los documentos de validación: se revisa la firma real del archivo y una foto se reduce y pierde sus metadatos.
+    - Cada registro admite hasta 5 archivos. No se borran, para que el historial sea trazable.
+    - El tutor y las clínicas con acceso los ven bajo cada registro y los descargan como adjunto privado (`GET /mascotas/:id/adjuntos` y `…/adjuntos/:aid/archivo`).
+    - El cuerpo HTTP de esa ruta acepta hasta 3 MB, como el de los documentos.
+  - **Migración 018**: tablas `adjuntos_clinicos` y `certificados`, con RLS. Se borran con la mascota.
+  - **Privacidad**: la descarga de datos del tutor incluye sus certificados y la lista de adjuntos, sin el contenido de los archivos. La supresión de la cuenta los borra.
+  - En la demo, un adjunto de más de 300 KB queda registrado sin su contenido, como los documentos.
+- Motivo: fase 3 de las herramientas del clínico, pedida por el usuario.
+- Pendiente: aplicar las migraciones 015 a 018 en la base real y en la de la demo antes de fusionar. Sin la 018, los certificados, los adjuntos y la descarga de datos fallan en el API real. En esta sesión no hay archivos `.env` con las conexiones, así que no se aplicaron.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 70 de 70 y `git diff --check` correcto.
+  - `certificados.test.mjs` (nuevo) comprueba la copia de las vacunas vigentes y la lista blanca de la verificación pública.
+  - La paridad suma, en ambos backends:
+    - **Certificados:** emisión por el tutor (403) y sin acceso de registro (403); tipo inválido y observaciones largas (400); los dos tipos; la lista para el tutor, la clínica y otro tutor (403); la verificación pública con un código corto o inexistente (404); y la anulación con un motivo corto (400), un certificado inexistente (404), por el tutor (403), correcta y repetida (422).
+    - **Adjuntos:** subida por el tutor (403), a un registro anulado (422), inexistente (404) o ajeno (403); un tipo o un archivo falso (400); cinco archivos y el sexto (422); la lista; y la descarga por el tutor, por la clínica, inexistente y por otro tutor.
+    - **Solo lectura:** con ese acceso la clínica ve, pero no emite ni anula.
+  - Edge sobre la build de Pages, a 1366 y 390 px en claro y oscuro:
+    - La clínica registra una atención, le adjunta un PDF y lo descarga; emite los dos certificados y anula el de salud.
+    - La verificación pública muestra las vacunas, la firma y el QR; el anulado y el código inexistente muestran sus mensajes.
+    - El tutor ve los certificados y el adjunto.
+    - Se revisó la versión impresa.
+    - Sin errores de JavaScript ni desbordamiento horizontal.

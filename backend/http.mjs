@@ -3,9 +3,9 @@
 import { createHash } from 'node:crypto'
 
 const MAX_BODY = 1_048_576
-// Los documentos de validación de un negocio (hasta 2 MB, en base64) necesitan un cuerpo más grande.
+// Los documentos de validación de un negocio y los adjuntos de la ficha (hasta 2 MB, en base64) necesitan un cuerpo más grande.
 const MAX_BODY_DOCUMENTO = 3_000_000
-const RUTA_DOCUMENTO = /^\/api\/v1\/pymes\/[^/]+\/documentos\/[a-z_]+$/
+const RUTA_DOCUMENTO = /^\/api\/v1\/(pymes\/[^/]+\/documentos\/[a-z_]+|mascotas\/[^/]+\/registros\/[^/]+\/adjuntos)$/
 
 /**
  * Quién llama, para los límites de solicitudes: la huella de su IP, nunca la IP. En Vercel la IP real llega en

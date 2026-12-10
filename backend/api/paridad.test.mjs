@@ -297,6 +297,44 @@ test('Ficha Única: mascotas, accesos clínicos, registros con autoría, medalla
     await call('PATCH', `/mascotas/${luna}/registros/${vacuna.id}`, { version: r6.version, fecha: '2026-10-01', titulo: 'Otra' }, 'clinico')
     await call('PATCH', `/mascotas/${luna}/registros/${atencion.id}`, { version: r6.version, fecha: '2026-10-02', titulo: 'Control de cadera', peso_kg: 30.8 }, 'clinico')
 
+    // Certificados con QR: los emite la clínica con acceso de registro y la verificación pública es lista blanca.
+    await call('POST', `/mascotas/${luna}/certificados`, { tipo: 'vacunas' }, 'tutor')
+    await call('POST', `/mascotas/${michi.id}/certificados`, { tipo: 'salud' }, 'clinico')
+    await call('POST', `/mascotas/${luna}/certificados`, { tipo: 'otro' }, 'clinico')
+    await call('POST', `/mascotas/${luna}/certificados`, { tipo: 'salud', observaciones: 'x'.repeat(501) }, 'clinico')
+    const { data: cv } = await call('POST', `/mascotas/${luna}/certificados`, { tipo: 'vacunas' }, 'clinico')
+    const { data: cs } = await call('POST', `/mascotas/${luna}/certificados`, { tipo: 'salud', observaciones: 'Examen físico normal. Apta para viajar.' }, 'clinico')
+    await call('GET', `/mascotas/${luna}/certificados`, undefined, 'tutor')
+    await call('GET', `/mascotas/${luna}/certificados`, undefined, 'clinico')
+    await call('GET', `/mascotas/${luna}/certificados`, undefined, 'tutor2')
+    await call('GET', `/certificados/${cv.codigo}`)
+    await call('GET', '/certificados/corto')
+    await call('GET', '/certificados/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
+    await call('POST', `/mascotas/${luna}/certificados/${cs.id}/anular`, { motivo: 'no' }, 'clinico')
+    await call('POST', `/mascotas/${luna}/certificados/00000000-0000-4000-8000-000000000000/anular`, { motivo: 'Emitido por error' }, 'clinico')
+    await call('POST', `/mascotas/${luna}/certificados/${cs.id}/anular`, { motivo: 'Emitido por error' }, 'tutor')
+    await call('POST', `/mascotas/${luna}/certificados/${cs.id}/anular`, { motivo: 'Emitido por error' }, 'clinico')
+    await call('POST', `/mascotas/${luna}/certificados/${cs.id}/anular`, { motivo: 'Emitido por error' }, 'clinico')
+    await call('GET', `/certificados/${cs.codigo}`)
+
+    // Adjuntos: la clínica los suma a sus registros vigentes; los descargan el tutor y la clínica con acceso.
+    const adjunto = { nombre: 'C:\\examenes\\hemograma.pdf', mime: 'application/pdf', datos: PDF }
+    await call('POST', `/mascotas/${luna}/registros/${atencion.id}/adjuntos`, adjunto, 'tutor')
+    await call('POST', `/mascotas/${luna}/registros/${vacuna.id}/adjuntos`, adjunto, 'clinico')
+    await call('POST', `/mascotas/${luna}/registros/no-existe/adjuntos`, adjunto, 'clinico')
+    await call('POST', `/mascotas/${luna}/registros/propia-1/adjuntos`, adjunto, 'clinico')
+    await call('POST', `/mascotas/${luna}/registros/${atencion.id}/adjuntos`, { ...adjunto, mime: 'text/plain' }, 'clinico')
+    await call('POST', `/mascotas/${luna}/registros/${atencion.id}/adjuntos`, { ...adjunto, datos: Buffer.from('no es un pdf').toString('base64') }, 'clinico')
+    const { data: adj } = await call('POST', `/mascotas/${luna}/registros/${atencion.id}/adjuntos`, adjunto, 'clinico')
+    for (let i = 0; i < 4; i++) await call('POST', `/mascotas/${luna}/registros/${atencion.id}/adjuntos`, { ...adjunto, nombre: `informe-${i}.pdf` }, 'clinico')
+    await call('POST', `/mascotas/${luna}/registros/${atencion.id}/adjuntos`, adjunto, 'clinico')
+    await call('GET', `/mascotas/${luna}/adjuntos`, undefined, 'tutor')
+    await call('GET', `/mascotas/${luna}/adjuntos`, undefined, 'tutor2')
+    await call('GET', `/mascotas/${luna}/adjuntos/${adj.id}/archivo`, undefined, 'tutor')
+    await call('GET', `/mascotas/${luna}/adjuntos/${adj.id}/archivo`, undefined, 'clinico')
+    await call('GET', `/mascotas/${luna}/adjuntos/00000000-0000-4000-8000-000000000000/archivo`, undefined, 'tutor')
+    await call('GET', `/mascotas/${luna}/adjuntos/${adj.id}/archivo`, undefined, 'tutor2')
+
     await call('DELETE', `/mascotas/${luna}/accesos/${acceso.id}`, undefined, 'tutor')
     await call('DELETE', `/mascotas/${luna}/accesos/${acceso.id}`, undefined, 'tutor')
     await call('GET', `/mascotas/${luna}/ficha`, undefined, 'clinico')
@@ -304,6 +342,11 @@ test('Ficha Única: mascotas, accesos clínicos, registros con autoría, medalla
     await call('GET', `/mascotas/${luna}/ficha`, undefined, 'clinico')
     await call('POST', `/mascotas/${luna}/registros`, { version: r6.version, tipo: 'atencion', fecha: '2026-10-05', titulo: 'Control' }, 'clinico')
     await call('GET', '/mascotas/accesibles', undefined, 'clinico')
+    // Con acceso de solo lectura, la clínica ve los certificados y adjuntos, pero no emite ni anula.
+    await call('GET', `/mascotas/${luna}/certificados`, undefined, 'clinico')
+    await call('GET', `/mascotas/${luna}/adjuntos`, undefined, 'clinico')
+    await call('POST', `/mascotas/${luna}/certificados`, { tipo: 'salud' }, 'clinico')
+    await call('POST', `/mascotas/${luna}/certificados/${cv.id}/anular`, { motivo: 'Emitido por error' }, 'clinico')
 
     // Fotos: el servidor revisa el archivo (tipo real, EXIF), solo el tutor dueño la asocia a su mascota y la foto
     // se ve en la ficha QR. Al quitarla, la foto subida se borra.

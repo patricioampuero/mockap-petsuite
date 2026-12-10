@@ -21,6 +21,7 @@ import { resetDemo } from './mock/db'
 import { rolLabel, type Modulo } from './shared/permissions'
 import { cerrarChats, useSinLeer, vistaMensajes } from './modules/chat/chat'
 import { PaginaHallazgo } from './modules/chat/hallazgo'
+import { PaginaCertificado } from './modules/clinical/certificados'
 
 // [etiqueta, vista, módulo requerido]. Sin módulo, la vista es parte fija del rol.
 type MenuItem = readonly [string, string, Modulo?]
@@ -180,6 +181,7 @@ function App() {
   if (hash.startsWith('#qr/')) return <EmergencyView token={hash.slice(4)} />
   if (hash.startsWith('#emergency/')) return <EmergencyView token={null} />
   if (hash.startsWith('#hallazgo/')) return <PaginaHallazgo secreto={hash.slice(10)} />
+  if (hash.startsWith('#certificado/')) return <PaginaCertificado key={hash} codigo={hash.slice(13)} />
   if (hash.startsWith('#adopciones')) return <AdoptionCatalog standalone />
   if (hash.startsWith('#ong/')) return <PublicOngProfile id={hash.slice(5)} />
   if (hash.startsWith('#planes')) return <PublicPlans />

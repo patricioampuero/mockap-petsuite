@@ -22,6 +22,7 @@ import './documentos'
 import './mercadopago'
 import './chat'
 import './moderacion'
+import './certificados'
 
 function match(pattern: string, path: string): Record<string, string> | null {
   const a = pattern.split('/'), b = path.split('/')

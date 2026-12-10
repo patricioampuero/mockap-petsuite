@@ -560,6 +560,10 @@ export function registerSuiteRoutes(ctx: Ctx) {
       generado_en: now(), responsable: 'PetSuite', version_aviso: VERSION_PRIVACIDAD, cuenta,
       mascotas: mascotas.map(m => ({ ...m, medallas: db.medallas.filter(md => md.mascota_id === m.id).map(md => ({ estado: md.estado, emitida_en: md.emitida_en })) })),
       accesos_otorgados: db.accesos.filter(a => a.otorgado_por === u.id).map(a => ({ clinica: db.pymes.find(p => p.id === a.pyme_id)?.nombre_comercial, permiso: a.permiso, vigente_hasta: a.vigente_hasta, revocado_en: a.revocado_en })),
+      certificados: db.certificados.filter(c => mascotas.some(m => m.id === c.mascota_id)).sort((a, b) => a.emitido_en.localeCompare(b.emitido_en))
+        .map(c => ({ mascota: mascotas.find(m => m.id === c.mascota_id)!.nombre, tipo: c.tipo, codigo: c.codigo, clinica: c.clinica, veterinario: c.veterinario, emitido_en: c.emitido_en, anulado_en: c.anulado_en })),
+      adjuntos_clinicos: db.adjuntos_clinicos.filter(a => mascotas.some(m => m.id === a.mascota_id)).sort((a, b) => a.subido_en.localeCompare(b.subido_en))
+        .map(a => ({ mascota: mascotas.find(m => m.id === a.mascota_id)!.nombre, nombre: a.nombre, clinica: a.clinica, subido_en: a.subido_en })),
       publicaciones: db.publicaciones.filter(p => p.autor_id === u.id).map(p => ({ tipo: p.tipo, texto: p.texto, creado_en: p.creado_en, estado: p.estado })),
       comentarios: db.comentarios.filter(c => c.autor_id === u.id).map(c => ({ texto: c.texto, creado_en: c.creado_en, estado: c.estado })),
       consultas_a_negocios: db.contactos_pymes.filter(c => c.remitente_id === u.id).map(c => ({ negocio: db.pymes.find(p => p.id === c.pyme_id)?.nombre_comercial, mensaje: c.mensaje, respuesta: c.respuesta, creado_en: c.creado_en })),
@@ -610,6 +614,8 @@ export function registerSuiteRoutes(ctx: Ctx) {
     db.mensajes = db.mensajes.filter(m => !medallas.has(m.medalla_id))
     db.medallas = db.medallas.filter(md => !mascotas.has(md.mascota_id))
     db.accesos = db.accesos.filter(a => !mascotas.has(a.mascota_id))
+    db.adjuntos_clinicos = db.adjuntos_clinicos.filter(a => !mascotas.has(a.mascota_id))
+    db.certificados = db.certificados.filter(c => !mascotas.has(c.mascota_id))
     db.mascotas = db.mascotas.filter(m => !mascotas.has(m.id))
     db.imagenes = db.imagenes.filter(i => i.dueno_id !== u.id)
     for (const p of db.publicaciones) if (p.autor_id === u.id) p.estado = 'eliminada'

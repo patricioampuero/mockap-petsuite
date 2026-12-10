@@ -24,6 +24,7 @@ import { ordenAdopciones, PRIORIDAD_SOLO_DISPONIBLES } from '../shared/prioridad
 import { aprobarDocumentos, documentosDe, registerDocumentosRoutes } from './documentos'
 import { abrirChatHallazgo, registerChatRoutes } from './chat'
 import { registerModeracionRoutes } from './moderacion'
+import { registerCertificadosRoutes } from './certificados'
 
 z.config(z.locales.es())
 
@@ -1539,6 +1540,7 @@ registerSuiteRoutes({ on, auth, parse, fail, miPyme, planDe, estadoPlan, exigirC
 registerDocumentosRoutes({ on, auth, parse, fail, miPyme })
 const { ladoDe } = registerChatRoutes({ on, auth, parse, fail, miPyme, miOng, permisosEnPyme })
 registerModeracionRoutes({ on, auth, parse, fail, visible, ladoDe })
+registerCertificadosRoutes({ on, auth, parse, fail, accesoFicha, clinicaConEscritura, registroPropio })
 
 // ---------- Enrutador ----------
 function match(pattern: string, path: string): Record<string, string> | null {

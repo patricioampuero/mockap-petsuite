@@ -1227,3 +1227,65 @@ body:has(.modal-backdrop, .sidebar.is-open) .msn-dock { display: none; }
   .peso-chart-grid text, .peso-chart-axis { font-size: 15px; }
 }
 .peso-chart-tip.is-below { transform: translate(-50%, 14px); }
+
+/* ---------- Perfil clínico, fase 3: certificados con QR y adjuntos ---------- */
+.cert-card { width: min(100%, 720px); display: grid; gap: 18px; padding: clamp(20px, 4vw, 36px); }
+.cert-card h1 { font-size: clamp(26px, 5vw, 34px); }
+.cert-status { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 14px 16px; border-radius: var(--radius-md); background: var(--color-success-soft); color: var(--color-text-primary); }
+.cert-status svg { color: var(--color-status-success); }
+.cert-status div { display: grid; gap: 2px; }
+.cert-status span { color: var(--color-text-secondary); }
+.cert-status.is-void { background: var(--color-danger-soft); }
+.cert-status.is-void svg { color: var(--color-danger); }
+.cert-head p { margin: 0; }
+.cert-head h1 { margin: 4px 0; }
+.cert-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0; }
+.cert-facts div { padding: 10px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); }
+.cert-facts dt { color: var(--color-text-secondary); font-size: .8rem; font-weight: 600; }
+.cert-facts dd { margin: 2px 0 0; color: var(--color-text-primary); font-weight: 700; overflow-wrap: anywhere; }
+.cert-section h2 { margin: 0 0 8px; font-size: 1rem; }
+.cert-section p { margin: 0; color: var(--color-text-primary); line-height: 1.5; white-space: pre-wrap; }
+.cert-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.cert-table th, .cert-table td { padding: 8px; border-bottom: 1px solid var(--color-border-subtle); text-align: left; }
+.cert-table th { color: var(--color-text-secondary); font-weight: 600; }
+.cert-foot { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; padding-top: 14px; border-top: 1px solid var(--color-border-subtle); }
+.cert-sign { display: grid; gap: 2px; }
+.cert-sign span { color: var(--color-text-secondary); font-size: .8rem; font-weight: 600; }
+.cert-sign small { color: var(--color-text-secondary); }
+.cert-code { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.cert-qr { display: grid; justify-items: center; gap: 4px; margin: 0; }
+.cert-qr img { width: 120px; height: 120px; border-radius: 8px; background: #fff; }
+.cert-qr figcaption { color: var(--color-text-secondary); font-size: .78rem; text-align: center; }
+.cert-note { margin: 0; color: var(--color-text-muted); font-size: .85rem; }
+.cert-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.cert-panel { display: grid; gap: 10px; margin: 16px 0; }
+.cert-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cert-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface); }
+.cert-list li > svg { color: var(--color-accent-strong); }
+.cert-list li div:not(.cert-list-actions) { display: grid; gap: 2px; min-width: 0; }
+.cert-list li small { color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.cert-list li.is-void strong { text-decoration: line-through; }
+.cert-list-actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.cert-list-actions a { display: inline-flex; align-items: center; gap: 4px; }
+.cert-form .form-note { grid-column: 1 / -1; margin: 0; }
+.record-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.record-file { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 4px 10px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-pill); background: var(--color-bg-subtle); color: var(--color-text-primary); font-size: .82rem; font-weight: 600; cursor: pointer; box-shadow: none; }
+.record-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.record-file small { color: var(--color-text-secondary); font-weight: 500; }
+.record-file.is-upload { border-style: dashed; color: var(--color-accent-strong); background: transparent; }
+.record-file.is-upload:focus-within { outline: 2px solid var(--color-accent-strong); outline-offset: 2px; }
+.record-files .form-error { flex-basis: 100%; display: flex; gap: 4px; align-items: center; }
+@media (max-width: 600px) {
+  .cert-foot { flex-direction: column; align-items: stretch; }
+  .cert-actions > * { flex: 1 1 100%; }
+}
+@media print {
+  @page { size: A4 portrait; margin: 14mm; }
+  html:has(.cert-page), body:has(.cert-page) { background: #fff !important; }
+  .cert-page { display: block; min-height: 0; padding: 0; background: #fff !important; }
+  .cert-page .cert-card { width: 100%; padding: 0; border: 0; box-shadow: none; background: #fff; color: #000; }
+  .cert-page .cert-card *, .cert-page .cert-card .muted { color: #000 !important; }
+  .cert-page .cert-status { border: .4mm solid #000; background: #fff; }
+  .cert-page .cert-facts div { border-color: #888; }
+  .cert-page .no-print { display: none !important; }
+}

@@ -5,6 +5,7 @@ import type { ModuloPyme, RolEquipo } from '../shared/permissions'
 import { VERSION_PRIVACIDAD } from '../shared/legal'
 import type { TipoToken } from '../shared/cuentas'
 import type { ArchivoDocumento } from '../shared/documentos'
+import type { Adjunto, CertificadoFila } from '../shared/certificados'
 import type { TipoReporte } from '../shared/moderacion'
 
 export type Rubro = 'veterinaria' | 'tienda' | 'peluqueria' | 'otro'
@@ -94,6 +95,9 @@ export type MensajeChatRow = { id: string; conversacion_id: string; de: 'tutor' 
 export type Imagen = { id: string; dueno_id: string; tipo: string; datos: string; bytes: number; creado_en: string }
 /** Documento de validación de un negocio (src/shared/documentos.ts). En la demo, los archivos grandes van sin datos. */
 export type DocumentoPyme = ArchivoDocumento & { pyme_id: string; datos: string | null; subido_por: string | null; revisado_por: string | null }
+/** Archivo adjunto a un registro de la ficha (src/shared/certificados.ts). En la demo, los grandes van sin datos. */
+export type AdjuntoRow = Adjunto & { mascota_id: string; pyme_id: string | null; datos: string | null; subido_por: string | null }
+export type CertificadoRow = CertificadoFila & { mascota_id: string; emitido_por: string | null }
 // Derechos ARSOPOL de la Ley 21.719: acceso, rectificación, supresión, oposición, portabilidad y bloqueo.
 export type SolicitudPrivacidad = { id: string; usuario_id: string; derecho: 'acceso' | 'rectificacion' | 'supresion' | 'oposicion' | 'portabilidad' | 'bloqueo'; detalle: string; estado: 'recibida' | 'en_proceso' | 'respondida' | 'rechazada'; respuesta: string | null; creado_en: string; vence_en: string; respondido_en: string | null }
 
@@ -136,11 +140,13 @@ export type Db = {
   conversaciones: ConversacionRow[]
   mensajes_chat: MensajeChatRow[]
   secretos_chat: SecretoChatRow[]
+  adjuntos_clinicos: AdjuntoRow[]
+  certificados: CertificadoRow[]
 }
 
 // v10: chat con quien encuentra una mascota. Los datos anteriores se descartan.
-export const STORAGE_KEY = 'petsuite-mock-db-v12'
-try { for (const old of ['petsuite-mock-db-v1', 'petsuite-mock-db-v2', 'petsuite-mock-db-v3', 'petsuite-mock-db-v4', 'petsuite-mock-db-v5', 'petsuite-mock-db-v6', 'petsuite-mock-db-v7', 'petsuite-mock-db-v8', 'petsuite-mock-db-v9', 'petsuite-mock-db-v10', 'petsuite-mock-db-v11']) localStorage.removeItem(old) } catch { /* sin almacenamiento */ }
+export const STORAGE_KEY = 'petsuite-mock-db-v13'
+try { for (const old of ['petsuite-mock-db-v1', 'petsuite-mock-db-v2', 'petsuite-mock-db-v3', 'petsuite-mock-db-v4', 'petsuite-mock-db-v5', 'petsuite-mock-db-v6', 'petsuite-mock-db-v7', 'petsuite-mock-db-v8', 'petsuite-mock-db-v9', 'petsuite-mock-db-v10', 'petsuite-mock-db-v11', 'petsuite-mock-db-v12']) localStorage.removeItem(old) } catch { /* sin almacenamiento */ }
 export const CLAVE_DEMO = 'petsuite123'
 export { VERSION_PRIVACIDAD }
 
@@ -168,7 +174,7 @@ function seed(): Db {
     comunas: ['Osorno', 'Puerto Montt', 'Castro', 'Puerto Octay', 'Purranque', 'Puyehue', 'Río Negro', 'San Juan de la Costa', 'San Pablo', 'Calbuco', 'Cochamó', 'Fresia', 'Frutillar', 'Llanquihue', 'Los Muermos', 'Maullín', 'Puerto Varas', 'Ancud', 'Chonchi', 'Curaco de Vélez', 'Dalcahue', 'Puqueldón', 'Queilén', 'Quellón', 'Quemchi', 'Quinchao', 'Chaitén', 'Futaleufú', 'Hualaihué', 'Palena'].map((nombre, i) => ({ id: i + 1, nombre })),
     usuarios: [], sesiones: {}, mascotas: [], medallas: [], escaneos: [], mensajes: [], accesos: [], pymes: [], sucursales: [], miembros: [], catalogo: [], eventos: [], contactos_pymes: [],
     suscripciones: [], pagos: [], casos_cobranza: [], publicaciones: [], comentarios: [], reacciones: [], guardados: [], reportes: [], ongs: [], animales: [], solicitudes: [], eventos_adopcion: [],
-    banners: [], convenios: [], canjes: [], correos: [], solicitudes_privacidad: [], tokens_cuenta: [], limites: [], imagenes: [], documentos: [], conversaciones: [], mensajes_chat: [], secretos_chat: [],
+    banners: [], convenios: [], canjes: [], correos: [], solicitudes_privacidad: [], tokens_cuenta: [], limites: [], imagenes: [], documentos: [], conversaciones: [], mensajes_chat: [], secretos_chat: [], adjuntos_clinicos: [], certificados: [],
   }
   const user = (correo: string, rol: ApiRole, nombre: string, comuna: number) => {
     const creado = t()
