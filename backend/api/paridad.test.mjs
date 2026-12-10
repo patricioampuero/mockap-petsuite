@@ -961,6 +961,88 @@ test('suite: sucursales, equipo, publicidad, convenios y canjes, cobranza, cuent
 })
 
 // Toda ruta del API debe aparecer en algún guion: una ruta nueva sin prueba de paridad hace fallar esta prueba.
+test('moderación ampliada: reportes de animales, negocios y mensajes, historial y restauración', async () => {
+  const pasos = await paridad(async (call, semilla) => {
+    const tomas = idDe(semilla.animales, 'nombre', 'Tomás')
+    const borrador = idDe(semilla.animales, 'nombre', 'Borrador')
+    const shop = idDe(semilla.pymes, 'nombre_comercial', 'Huellitas Osorno')
+    const publica = semilla.pymes.find(p => p.origen === 'publica').id
+    const delTutor = semilla.mensajes_chat.find(m => m.texto.includes('arnés')).id
+    const delNegocio = semilla.mensajes_chat.find(m => m.texto.includes('nos quedan dos')).id
+    const deHallazgo = semilla.mensajes_chat.find(m => m.texto.includes('encontré a Luna')).id
+    await entrar(call, 'tutor', 'tutor2', 'ong', 'tienda', 'admin')
+    const reportar = (objeto_tipo, objeto_id, quien, motivo = 'Contenido que no cumple las normas') => call('POST', '/reportes', { objeto_tipo, objeto_id, motivo }, quien)
+
+    // Reportes inválidos.
+    await reportar('video', tomas, 'tutor2')
+    await reportar('animal', 'no-existe', 'tutor2')
+    await reportar('animal', borrador, 'tutor2')
+    await reportar('animal', tomas, 'tutor2', 'corto')
+    await reportar('animal', tomas, 'ong')
+    await reportar('negocio', shop, 'tienda')
+    await reportar('negocio', publica, 'tutor2')
+    await reportar('mensaje', delTutor, 'tutor')
+    await reportar('mensaje', delTutor, 'tutor2')
+    await reportar('mensaje', deHallazgo, 'tutor')
+    await call('POST', '/reportes', { objeto_tipo: 'animal', objeto_id: tomas, motivo: 'Contenido que no cumple las normas' })
+
+    // Reportes válidos y duplicados.
+    const { data: rAnimal } = await reportar('animal', tomas, 'tutor2')
+    await reportar('animal', tomas, 'tutor2')
+    const { data: rNegocio } = await reportar('negocio', shop, 'tutor2')
+    const { data: rMensajeEntidad } = await reportar('mensaje', delNegocio, 'tutor')
+    const { data: rMensajeTutor } = await reportar('mensaje', delTutor, 'tienda')
+
+    // Cola del administrador, con el historial todavía vacío.
+    await call('GET', '/admin/reportes', undefined, 'admin')
+    await call('GET', '/admin/reportes?estado=resueltos', undefined, 'admin')
+    await call('GET', '/admin/reportes?estado=resueltos', undefined, 'tutor')
+
+    // Quitar: el animal, el negocio y un mensaje; mantener el otro mensaje.
+    await call('PATCH', `/admin/reportes/${rAnimal.id}`, { decision: 'ocultar' }, 'admin')
+    await call('PATCH', `/admin/reportes/${rAnimal.id}`, { decision: 'ocultar' }, 'admin')
+    await call('PATCH', `/admin/reportes/${rNegocio.id}`, { decision: 'ocultar' }, 'admin')
+    await call('PATCH', `/admin/reportes/${rMensajeEntidad.id}`, { decision: 'ocultar' }, 'admin')
+    await call('PATCH', `/admin/reportes/${rMensajeTutor.id}`, { decision: 'mantener' }, 'admin')
+
+    // Lo quitado deja de verse, y el animal no se puede difundir ni pedir.
+    await call('GET', '/adopciones')
+    await call('GET', `/adopciones/${tomas}`)
+    await call('POST', `/adopciones/${tomas}/solicitudes`, { mensaje: 'Quisiera adoptar a Tomás' })
+    await call('GET', '/pymes')
+    await call('GET', `/pymes/${shop}`)
+    await call('GET', '/ong/animales', undefined, 'ong')
+    await call('POST', '/muro', { tipo: 'adopcion', texto: 'Tomás busca un hogar con paciencia', animal_id: tomas }, 'ong')
+    const { data: conversaciones } = await call('GET', '/conversaciones', undefined, 'tutor')
+    for (const c of conversaciones) await call('GET', `/conversaciones/${c.id}`, undefined, 'tutor')
+    await reportar('mensaje', delNegocio, 'tutor')
+
+    // Historial y restauración.
+    const { data: historial } = await call('GET', '/admin/reportes?estado=resueltos', undefined, 'admin')
+    await call('GET', '/admin/reportes', undefined, 'admin')
+    await call('POST', `/admin/reportes/${rAnimal.id}/restaurar`, undefined, 'tutor')
+    await call('POST', `/admin/reportes/${rMensajeTutor.id}/restaurar`, undefined, 'admin')
+    await call('POST', '/admin/reportes/no-existe/restaurar', undefined, 'admin')
+    for (const r of [rAnimal, rNegocio, rMensajeEntidad]) await call('POST', `/admin/reportes/${r.id}/restaurar`, undefined, 'admin')
+    await call('POST', `/admin/reportes/${rAnimal.id}/restaurar`, undefined, 'admin')
+    await call('GET', '/adopciones')
+    await call('GET', '/pymes')
+    await call('GET', '/ong/animales', undefined, 'ong')
+    for (const c of conversaciones) await call('GET', `/conversaciones/${c.id}`, undefined, 'tutor')
+    await call('GET', '/admin/reportes?estado=resueltos', undefined, 'admin')
+
+    // Si el autor elimina lo que moderación quitó, no hay nada que restaurar.
+    const { data: post } = await call('POST', '/muro', { tipo: 'recomendacion', texto: 'Recomiendo este paseo por la costanera' }, 'tutor')
+    const { data: rPost } = await reportar('publicacion', post.id, 'tutor2')
+    await call('PATCH', `/admin/reportes/${rPost.id}`, { decision: 'ocultar' }, 'admin')
+    await call('DELETE', `/muro/${post.id}`, undefined, 'tutor')
+    await call('POST', `/admin/reportes/${rPost.id}/restaurar`, undefined, 'admin')
+    await call('GET', '/admin/resumen', undefined, 'admin')
+    assert.ok(historial.length >= 4)
+  })
+  assert.ok(pasos > 60)
+})
+
 test('cobertura: cada ruta del API se compara con el mock', async () => {
   const { routes } = await import('./core.ts')
   const coincide = (patron, ruta) => {

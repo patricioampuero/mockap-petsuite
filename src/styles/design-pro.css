@@ -1151,3 +1151,11 @@ body:has(.modal-backdrop, .sidebar.is-open) .msn-dock { display: none; }
 .pago-simulado-resultado.es-aprobado svg { color: var(--color-status-success); }
 .pago-simulado-resultado.es-rechazado svg { color: var(--tone-danger); }
 .pago-simulado-resultado .pago-simulado-acciones { width: 100%; }
+
+/* Reportes de contenido: enlace discreto y mensaje de chat quitado por moderación. */
+.report-link { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-muted); font-size: 0.85rem; }
+.report-link:hover { color: var(--color-danger, var(--color-accent-solid)); }
+.msn-fila .msn-reportar { align-self: center; padding: 2px 6px; font-size: 0.75rem; opacity: 0; transition: opacity 0.15s; }
+.msn-fila:hover .msn-reportar, .msn-fila:focus-within .msn-reportar, .msn-reportar:focus-visible { opacity: 1; }
+@media (hover: none) { .msn-fila .msn-reportar { opacity: 0.8; } }
+.msn-burbuja.es-quitado { background: transparent; border: 1px dashed var(--color-border-subtle); color: var(--color-text-muted); font-style: italic; }

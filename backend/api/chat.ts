@@ -9,6 +9,7 @@ import type { Row, Sql } from './db'
 import { miPyme, permisosEnPyme, PYME, type Pyme } from './negocio'
 import { miOng } from './adopcion'
 import { CONSULTAS_NO_DISPONIBLES } from '../../src/shared/fichas'
+import { MENSAJE_QUITADO } from '../../src/shared/moderacion'
 import {
   avisoPermitido, CHAT_CERRADO, CHAT_NO_DISPONIBLE, chatVigente, CONVERSACION_NO_ENCONTRADA, correoMensajeHallador, correoRespuestaTutor,
   enlaceChatHallazgo, etiquetaEntidad, mensajeChatSchema, NEGOCIO_NO_DISPONIBLE, nuevaConversacionSchema, ONG_NO_DISPONIBLE, porActividad, resumenChat,
@@ -28,10 +29,13 @@ const SELECCION = `select c.id, c.tutor_id, c.pyme_id, c.ong_id, c.mascota_id, c
     t.nombre_visible as tutor, t.correo as tutor_correo, t.estado as tutor_estado
   from conversaciones c left join pymes p on p.id = c.pyme_id left join ongs o on o.id = c.ong_id left join mascotas m on m.id = c.mascota_id
   join usuarios t on t.id = c.tutor_id`
+// Un mensaje que moderación quitó se ve como un aviso, con el texto original guardado solo para el administrador.
+const TEXTO_VISIBLE = `case when oculto_en is null then texto else '${MENSAJE_QUITADO}' end as texto`
+const QUITADO = '(oculto_en is not null) as oculto'
 const OCULTO_HALLADOR = '[mensaje y enlace enviados solo a quien encontró la mascota]'
 
 /** De qué lado de la conversación está el usuario, o null si no participa. Quien encontró una mascota no tiene cuenta. */
-async function ladoDe(sql: Sql, u: Usuario, c: Fila): Promise<LadoChat | null> {
+export async function ladoDe(sql: Sql, u: Usuario, c: Pick<Fila, 'tutor_id' | 'pyme_id' | 'ong_id'>): Promise<LadoChat | null> {
   if (c.tutor_id === u.id) return 'tutor'
   if (c.pyme_id) {
     const p = await una<Pyme>(sql, `select ${PYME} from pymes p where p.id = $1`, [c.pyme_id])
@@ -44,7 +48,7 @@ async function ladoDe(sql: Sql, u: Usuario, c: Fila): Promise<LadoChat | null> {
 async function resumenes(sql: Sql, donde: string, valores: unknown[], lado: LadoChat) {
   const filas = await sql<Fila>(`${SELECCION} where ${donde}`, valores)
   if (!filas.length) return []
-  const mensajes = await sql<MensajeChat & { conversacion_id: string }>('select id, conversacion_id, de, texto, creado_en from mensajes_chat where conversacion_id = any($1::uuid[]) order by creado_en', [filas.map(f => f.id)])
+  const mensajes = await sql<MensajeChat & { conversacion_id: string }>(`select id, conversacion_id, de, ${TEXTO_VISIBLE}, creado_en, ${QUITADO} from mensajes_chat where conversacion_id = any($1::uuid[]) order by creado_en`, [filas.map(f => f.id)])
   return filas.map(f => resumenChat(f, etiquetaEntidad(f), f.tutor, mensajes.filter(m => m.conversacion_id === f.id), lado)).sort(porActividad)
 }
 
@@ -101,7 +105,7 @@ on('GET', '/conversaciones', async req => {
 
 on('GET', '/conversaciones/:id', async req => {
   const { c, lado } = await conversacionDe(req)
-  const mensajes = await req.sql<MensajeChat>('select id, de, texto, creado_en from mensajes_chat where conversacion_id = $1 order by creado_en', [c.id])
+  const mensajes = await req.sql<MensajeChat>(`select id, de, ${TEXTO_VISIBLE}, creado_en, ${QUITADO} from mensajes_chat where conversacion_id = $1 order by creado_en`, [c.id])
   const leido = now()
   await req.sql(`update conversaciones set ${lado === 'tutor' ? 'leido_tutor_en' : 'leido_entidad_en'} = $2 where id = $1`, [c.id, leido])
   const leida: Fila = lado === 'tutor' ? { ...c, leido_tutor_en: leido } : { ...c, leido_entidad_en: leido }

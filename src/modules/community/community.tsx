@@ -6,7 +6,7 @@ import { api, errorText, fechaCorta, getSession, hoy, iniciales, type Comuna, ty
 import { assetUrl, Photo } from '../../shared/media'
 import { FotoOpcional } from '../../shared/foto-editable'
 import type { FotoSubida } from '../../shared/fotos'
-import { moderationMessageSchema } from '../../shared/validators'
+import { ReportDialog, type ReportTarget } from '../../shared/report-dialog'
 import { BannerStrip } from '../promotions/promotions'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/feedback'
 import { useModalFocus } from '../../shared/accessibility'
@@ -21,7 +21,7 @@ type Post = {
   reacciones: number; reaccione: boolean; guardado: boolean; comentarios: Comentario[]
 }
 type LostPosterPet = Pick<Mascota, 'id' | 'nombre' | 'foto_url' | 'token_activo'>
-type Reportable = { tipo: 'publicacion' | 'comentario'; id: string; autor: string }
+type Reportable = ReportTarget
 type Filtro = 'Todos' | Tipo | 'Guardadas'
 
 const tipoLabel: Record<Tipo, string> = { extravio: 'Extravío', encuentro: 'Encuentro', recomendacion: 'Recomendación', alerta: 'Alerta de salud', evento: 'Evento o campaña', adopcion: 'Adopción' }
@@ -116,7 +116,7 @@ export function CommunityView({ onAdoption, onPyme, initialType }: { onAdoption?
       <section className="rail-card"><h3><Heart size={17} aria-hidden="true" /> Tu actividad en este muro</h3><dl className="rail-stats"><div><dt>Publicaciones</dt><dd>{all.filter(p => p.es_mio).length}</dd></div><div><dt>Guardadas</dt><dd>{all.filter(p => p.guardado).length}</dd></div><div><dt>Apoyos</dt><dd>{all.filter(p => p.reaccione).length}</dd></div></dl></section>
     </aside></div>
     {composer && <Composer post={composer === 'new' ? null : composer} initialType={newType} onClose={() => setComposer(null)} onSaved={async () => { const nuevo = composer === 'new'; setComposer(null); setNotice(nuevo ? 'Publicación creada en el muro comunal.' : 'Publicación actualizada.'); if (nuevo && guardadas) setFilter('Todos'); if (nuevo && !own && session?.comunaId) setComuna(session.comunaId); else await load() }} />}
-    {reporting && <ReportModal target={reporting} onClose={() => setReporting(null)} onSaved={() => setReporting(null)} />}
+    {reporting && <ReportDialog target={reporting} onClose={() => setReporting(null)} onSaved={() => setReporting(null)} />}
     {poster && <LostPosterModal post={poster.post} petId={poster.petId} onClose={() => setPoster(null)} />}
   </section>
 }
@@ -230,21 +230,4 @@ function PosterContent({ post, pet, qr, issued, name }: { post: Post; pet: LostP
   const photo = posterPhotoUrl(pet?.foto_url || post.foto_url)
   const qrMessage = pet ? 'Activa la medalla para incluir el QR' : 'Selecciona la mascota para incluir su QR'
   return <section className="lost-poster-sheet"><p className="lost-poster-heading">SE BUSCA</p><div className="lost-poster-photo">{photo ? <img src={photo} alt={`Foto de ${name}`} /> : <span>Foto no disponible</span>}</div><h1>{name}</h1><div className="lost-poster-details">{post.sector && <p><strong>SECTOR</strong><span>{post.sector}</span></p>}<p><strong>FECHA</strong><span>{issued}</span></p></div><div className="lost-poster-description"><strong>SEÑAS</strong><p>{post.texto}</p></div><div className="lost-poster-qr">{pet?.token_activo && qr ? <><img src={qr} alt={`QR de la ficha pública de ${name}`} /><span>Escanea para ver su ficha y contactar al tutor</span></> : <strong>{qrMessage}</strong>}</div></section>
-}
-
-function ReportModal({ target, onClose, onSaved }: { target: Reportable; onClose: () => void; onSaved: () => void }) {
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-  const [fieldError, setFieldError] = useState(false)
-  const [done, setDone] = useState(false)
-  useModalFocus(onClose, done ? undefined : '#report-post-reason', done ? 'sent' : 'editing')
-  const que = target.tipo === 'comentario' ? 'el comentario' : 'la publicación'
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const result = moderationMessageSchema.safeParse(message)
-    if (!result.success) { setError(result.error.issues[0]?.message || 'Explica el reporte'); setFieldError(true); requestAnimationFrame(() => document.getElementById('report-post-reason')?.focus()); return }
-    try { await api('/reportes', { method: 'POST', body: { objeto_tipo: target.tipo, objeto_id: target.id, motivo: result.data.slice(0, 200) } }); setDone(true) } catch (e) { setError(errorText(e)); setFieldError(false) }
-  }
-  if (done) return <div className="modal-backdrop"><div className="modal report-post-modal"><p className="eyebrow">REPORTE ENVIADO</p><h2>Gracias por avisar</h2><p className="muted" role="status">El equipo de moderación revisará {que} en un plazo objetivo de 24 horas.</p><div className="modal-actions"><button className="primary" onClick={onSaved}>Listo</button></div></div></div>
-  return <div className="modal-backdrop"><form className="modal report-post-modal" onSubmit={submit} noValidate><button type="button" className="close" aria-label="Cerrar reporte" onClick={onClose}><X size={20} /></button><p className="eyebrow">REPORTAR {target.tipo === 'comentario' ? 'COMENTARIO' : 'PUBLICACIÓN'}</p><h2>Cuéntanos qué pasó</h2><p className="muted">Tu mensaje ayudará al equipo de moderación a revisar {que} de {target.autor}.</p><label htmlFor="report-post-reason">Motivo del reporte<textarea id="report-post-reason" rows={5} maxLength={200} value={message} aria-invalid={fieldError} aria-describedby={fieldError ? 'report-post-error' : undefined} onChange={e => { setMessage(e.target.value); setError(''); setFieldError(false) }} placeholder="Describe lo sucedido..." /></label>{error && <p className="form-error" id={fieldError ? 'report-post-error' : undefined} role={fieldError ? undefined : 'alert'}>{error}</p>}<div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>Cancelar</button><button className="primary" type="submit">Enviar reporte</button></div></form></div>
 }

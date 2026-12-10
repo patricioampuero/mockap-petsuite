@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertCircle, ArrowRight, Check, CirclePlus, Eye, Heart, MapPin, PawPrint, ShieldCheck, Star, X } from 'lucide-react'
+import { AlertCircle, ArrowRight, Check, CirclePlus, Eye, Flag, Heart, MapPin, PawPrint, ShieldCheck, Star, X } from 'lucide-react'
 import { PRIORIDAD_AYUDA } from '../../shared/prioridad'
 import { LogoMark, Photo } from '../../shared/media'
 import { api, errorText, getSession, iniciales, type Comuna, type FichaDatos } from '../../shared/api'
@@ -8,6 +8,7 @@ import { AdsManager, OngAgreements } from '../promotions/promotions'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/feedback'
 import { useModalFocus } from '../../shared/accessibility'
 import { ShareButton } from '../../shared/share'
+import { ReportDialog } from '../../shared/report-dialog'
 import { Metric } from '../../shared/metric'
 import { ProfileCover } from '../../shared/profile-cover'
 import { FotoEditable, FotoOpcional } from '../../shared/foto-editable'
@@ -60,6 +61,7 @@ function AnimalModal({ id, onClose }: { id: string; onClose: () => void }) {
   const [form, setForm] = useState({ mensaje: '', nombre: '', contacto: '' })
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [reporting, setReporting] = useState(false)
   const load = useCallback(() => { setError(''); void api<AnimalDetalle>(`/adopciones/${id}`).then(setAnimal).catch(e => setError(errorText(e))) }, [id])
   useEffect(() => { load() }, [load])
 
@@ -80,6 +82,8 @@ function AnimalModal({ id, onClose }: { id: string; onClose: () => void }) {
     <div className="section-heading"><h3>Organización</h3></div><p><strong>{animal.ong}</strong> · {tipoOng[animal.ong_tipo] || animal.ong_tipo}</p>{animal.ong_descripcion && <p className="muted">{animal.ong_descripcion}</p>}<p><a className="text-button" href={`#ong/${animal.ong_id}`}>Ver perfil, necesidades y cómo donar</a></p>
     {/* Con cuenta de tutor se puede preguntar antes de postular; la solicitud de adopción sigue abajo. */}
     {getSession()?.rol === 'tutor' && <TarjetaChat tipo="ong" entidadId={animal.ong_id} nombre={animal.ong} antesDeAbrir={onClose} />}
+    {getSession() && getSession()?.rol !== 'ong' && <p><button type="button" className="text-button report-link" onClick={() => setReporting(true)}><Flag size={14} aria-hidden="true" /> Reportar esta ficha</button></p>}
+    {reporting && <ReportDialog target={{ tipo: 'animal', id: animal.id, autor: animal.ong }} onClose={() => setReporting(false)} onSaved={() => setReporting(false)} />}
     {sent ? <div className="alert-card"><div className="alert-icon"><Check size={22} /></div><div><strong>Solicitud enviada</strong><p>La organización revisará tu mensaje y coordinará la entrega contigo por el medio que compartiste. Tus datos no se muestran públicamente.</p></div></div>
       : <form onSubmit={submit} noValidate><div className="section-heading"><h3>Quiero adoptar a {animal.nombre}</h3></div>
         <p className="muted">Tu mensaje llega solo a la organización. El nombre y el contacto son opcionales; sin un medio de contacto la organización no podrá responderte.</p>
@@ -91,7 +95,7 @@ function AnimalModal({ id, onClose }: { id: string; onClose: () => void }) {
 
 // ---------------- Panel de la ONG ----------------
 type Ong = { id: string; nombre: string; tipo: string; comuna: string; estado_verificacion: 'pendiente' | 'aprobada' | 'rechazada' }
-type MiAnimal = { id: string; foto_url: string | null; nombre: string; especie: string; raza: string | null; edad_estimada: string | null; estado_salud: string | null; historia: string | null; historial_salud: FichaDatos; estado: 'disponible' | 'en_proceso' | 'adoptado'; mascota_id: string | null; publicado: boolean; solicitudes_abiertas: number; visitas_7d: number; prioritario?: boolean }
+type MiAnimal = { id: string; foto_url: string | null; nombre: string; especie: string; raza: string | null; edad_estimada: string | null; estado_salud: string | null; historia: string | null; historial_salud: FichaDatos; estado: 'disponible' | 'en_proceso' | 'adoptado'; mascota_id: string | null; publicado: boolean; solicitudes_abiertas: number; visitas_7d: number; prioritario?: boolean; oculto_en?: string | null }
 type Solicitud = { id: string; solicitante_nombre: string | null; solicitante_contacto: string | null; mensaje: string; estado: 'nueva' | 'en_conversacion' | 'concretada' | 'cerrada'; creado_en: string }
 
 const estadoLabel = { disponible: 'Disponible', en_proceso: 'En proceso', adoptado: 'Adoptado' }
@@ -182,7 +186,7 @@ function Animals({ ong }: { ong: Ong }) {
     {error && animals && <p className="form-error" role="alert">{error}</p>}
     {notice && <p className="save-message" role="status">{notice}</p>}
     {!animals && !error && <LoadingState label="Cargando animales de la ONG" />}
-    <div className="catalog-list">{animals?.map(a => <div className="catalog-item" key={a.id}><FotoEditable src={a.foto_url} nombre={a.nombre} className="pet-photo catalog-photo" asignar={async imagenId => { await api(`/ong/animales/${a.id}/foto`, { method: 'PUT', body: { imagen_id: imagenId } }); await load() }} /><div className="catalog-item-main"><strong>{a.nombre}</strong>{a.prioritario && <span className="chip chip-warn priority-chip"><Star size={12} aria-hidden="true" /> Prioritario</span>}<p>{a.especie}{a.raza ? ` · ${a.raza}` : ''}{a.edad_estimada ? ` · ${a.edad_estimada}` : ''}</p><small>{estadoLabel[a.estado]} · {a.estado === 'adoptado' ? (a.mascota_id ? 'Ficha Única creada' : 'Pendiente de vincular la Ficha Única') : a.publicado ? 'Publicado' : 'Borrador (sin publicar)'} · {a.visitas_7d} visitas en 7 días · {a.solicitudes_abiertas} solicitudes abiertas</small></div>
+    <div className="catalog-list">{animals?.map(a => <div className="catalog-item" key={a.id}><FotoEditable src={a.foto_url} nombre={a.nombre} className="pet-photo catalog-photo" asignar={async imagenId => { await api(`/ong/animales/${a.id}/foto`, { method: 'PUT', body: { imagen_id: imagenId } }); await load() }} /><div className="catalog-item-main"><strong>{a.nombre}</strong>{a.prioritario && <span className="chip chip-warn priority-chip"><Star size={12} aria-hidden="true" /> Prioritario</span>}<p>{a.especie}{a.raza ? ` · ${a.raza}` : ''}{a.edad_estimada ? ` · ${a.edad_estimada}` : ''}</p><small>{estadoLabel[a.estado]} · {a.estado === 'adoptado' ? (a.mascota_id ? 'Ficha Única creada' : 'Pendiente de vincular la Ficha Única') : a.oculto_en ? 'Quitado por moderación: ya no se ve en Adopciones' : a.publicado ? 'Publicado' : 'Borrador (sin publicar)'} · {a.visitas_7d} visitas en 7 días · {a.solicitudes_abiertas} solicitudes abiertas</small></div>
       <div className="qr-actions"><button className="secondary" onClick={() => setReviewing(a)}>{a.estado === 'adoptado' && !a.mascota_id ? 'Vincular ficha' : 'Solicitudes'}</button>{a.publicado && a.estado === 'disponible' && <button className="secondary" onClick={() => { setNotice(''); setDiffusing(a) }}>Difundir en el muro</button>}{(a.estado === 'disponible' || a.prioritario) && <button className="secondary" aria-pressed={!!a.prioritario} onClick={() => setPrioridad(a, !a.prioritario)}><Star size={14} aria-hidden="true" /> {a.prioritario ? 'Quitar prioridad' : 'Marcar prioritario'}</button>}{a.estado !== 'adoptado' && <><button className="secondary" onClick={() => setEditing(a)}>Editar</button><button className="text-button" onClick={() => setEstado(a, a.estado === 'disponible' ? 'en_proceso' : 'disponible')}>{a.estado === 'disponible' ? 'Marcar no disponible' : 'Marcar disponible'}</button></>}</div></div>)}
       {animals && animals.length === 0 && <EmptyState title="Aún no hay animales" description="Publica el primer animal para recibir solicitudes de adopción." action="Publicar animal" onAction={() => setEditing('new')} />}</div>
     {editing && <AnimalForm animal={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await load() }} />}

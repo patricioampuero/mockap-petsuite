@@ -1453,3 +1453,33 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
 - Verificación ejecutada:
   - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 62 de 62 y `git diff --check` correcto.
   - Edge Chromium sobre la build de Pages (mock), con la cuenta del asesor, a 1366 y 390 px, en claro y oscuro: la portada muestra la foto (responde 200), sin errores de JavaScript ni desbordamiento horizontal.
+## 2026-12-09
+
+### Panel de moderación con historial, restauración y reportes ampliados
+
+- Fecha: 2026-12-09.
+- Rama: `efrax2/moderacion-historial-y-reportes-ampliados`, creada desde `origin/main`.
+- Archivos agregados: `backend/db/migrations/015_moderacion_ampliada.sql`, `backend/api/moderacion.ts`, `src/mock/moderacion.ts`, `src/shared/moderacion.ts` y `src/shared/report-dialog.tsx`.
+- Archivos modificados:
+  - API: `backend/api/index.ts`, `backend/api/admin.ts`, `backend/api/muro.ts`, `backend/api/adopcion.ts` y `backend/api/chat.ts`.
+  - Mock: `src/mock/server.ts`, `src/mock/db.ts` y `src/mock/chat.ts`.
+  - Interfaz: `src/modules/admin/admin.tsx`, `src/modules/community/community.tsx`, `src/modules/ong/adoption.tsx`, `src/modules/directory/public-business.tsx`, `src/modules/directory/directory.tsx`, `src/modules/chat/chat.tsx`, `src/modules/chat/messenger.tsx`, `src/shared/chat.ts` y `src/styles/design-pro.css`.
+  - Pruebas: `backend/api/paridad.test.mjs`.
+  - Bitácora: `AGENTS.md`.
+- Cambio realizado:
+  - **Historial y restauración.** El panel «Moderación» del administrador tiene las pestañas «Por revisar» e «Historial», y un filtro por tipo de contenido. El historial muestra las últimas 100 decisiones con quién las tomó y cuándo. Lo quitado se puede restaurar con «Restaurar contenido» (`POST /admin/reportes/:id/restaurar`), salvo que su autor lo haya eliminado (responde 422). El botón «Ocultar» pasa a llamarse «Quitar contenido».
+  - **Reportes ampliados.** `POST /reportes` acepta además animales en adopción, negocios y mensajes de chat:
+    - Animal: la ONG lo deja oculto (`animales.oculto_en`) y desaparece de Adopciones, de su ficha, de las solicitudes y de «Difundir en el muro». La ONG lo ve en «Mis animales» como «Quitado por moderación».
+    - Negocio: pasa a «suspendida» y sale de Explorar. Restaurar lo devuelve a «aprobada». Las fichas con información pública no se pueden reportar.
+    - Mensaje: lo reporta quien participa en la conversación, y solo uno del otro lado. Queda oculto (`mensajes_chat.oculto_en`) y ambos lados ven «Mensaje quitado por moderación». Los chats con quien encontró una mascota no se reportan. El administrador ve solo ese mensaje, no la conversación.
+    - Nadie puede reportar su propio contenido (422), y un reporte repetido responde 409.
+  - **Interfaz.** Botones «Reportar esta ficha» (adopción), «Reportar este negocio» (perfil público y directorio) y «Reportar» en los mensajes del otro lado. La ventana de reporte pasó de `community.tsx` a `src/shared/report-dialog.tsx` y la usan los cinco tipos. «Quitar y suspender» sigue solo para publicaciones y comentarios.
+  - **Migración 015.** Columnas `animal_id`, `pyme_id` y `mensaje_id` en `reportes`, más `resuelto_en` y `resuelto_por`; nuevo estado `resuelto_restaurado`; las dos columnas `oculto_en`; y una restricción que obliga a que el reporte apunte a un solo objeto, el de su tipo.
+  - Las rutas de reportes se movieron de `muro.ts` y `admin.ts` (y del `server.ts` del mock) a `moderacion.ts`. `GET /admin/reportes` sigue devolviendo la cola abierta; con `?estado=resueltos` devuelve el historial.
+- Motivo: el administrador pidió un panel con el contenido reportado y la opción de quitarlo. Ya existía para el muro; el usuario eligió sumar el historial con restauración y ampliar los reportes a adopciones, negocios y chat.
+- Pendiente: aplicar la migración 015 en la base real y en la de la demo antes de fusionar, porque la fusión publica la versión nueva al instante (`node --env-file=.env.production.local backend/db/migrate.mjs`). Sin ella, `GET /admin/reportes` y la lista de Adopciones fallan. Desde esta sesión no se aplicó.
+- Verificación ejecutada:
+  - `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/` y `git diff --check` correctos.
+  - `npm test`: 63 de 63. El guion nuevo de paridad compara el mock y la base PGlite en 63 pasos: reportes inválidos (tipo, id, motivo corto, propio, ficha pública, chat de hallazgo, sin sesión), duplicado, cola, historial vacío, quitar y mantener, lo que deja de verse, restaurar (permisos, ya restaurado, inexistente) y restaurar una publicación que su autor eliminó.
+  - Chromium (Edge) sobre la build de Pages: un tutor reporta un animal y un negocio desde la interfaz; el administrador ve la cola, filtra por tipo, quita el animal, lo ve en el historial y lo restaura. A 1366 px en claro y a 390 px en claro y oscuro, sin errores de JavaScript ni desbordamiento horizontal.
+  - No se probó en el navegador el botón «Reportar» de los mensajes de chat ni la marca «Quitado por moderación» de «Mis animales»; las rutas y los datos que usan sí están cubiertos por la prueba de paridad en el API y el mock.

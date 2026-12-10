@@ -16,10 +16,10 @@ export type Ong = {
 }
 export type Animal = {
   id: string; ong_id: string; nombre: string; especie: string; raza: string | null; edad_estimada: string | null; estado_salud: string | null; historia: string | null
-  historial_salud: FichaDatos; foto_url: string | null; estado: 'disponible' | 'en_proceso' | 'adoptado'; mascota_id: string | null; publicado_en: string; prioritario: boolean
+  historial_salud: FichaDatos; foto_url: string | null; estado: 'disponible' | 'en_proceso' | 'adoptado'; mascota_id: string | null; publicado_en: string; prioritario: boolean; oculto_en: string | null
 }
 // Condición de «visible» del mock: disponible y de una ONG aprobada.
-export const VISIBLE = "a.estado = 'disponible' and exists (select 1 from ongs o where o.id = a.ong_id and o.estado_verificacion = 'aprobada')"
+export const VISIBLE = "a.estado = 'disponible' and a.oculto_en is null and exists (select 1 from ongs o where o.id = a.ong_id and o.estado_verificacion = 'aprobada')"
 
 export async function miOng(req: Req): Promise<Ong> {
   const u = await auth(req, 'ong')
@@ -41,7 +41,7 @@ on('GET', '/adopciones', async req => {
 on('GET', '/adopciones/:id', async req => {
   const a = await una<Animal>(req.sql, 'select * from animales where id = $1', [idDe(req.params.id)])
   const o = a && await una<Ong>(req.sql, 'select * from ongs where id = $1', [a.ong_id])
-  if (!a || !o || a.estado === 'adoptado' || o.estado_verificacion !== 'aprobada') return fail(404, 'No encontrado')
+  if (!a || !o || a.estado === 'adoptado' || a.oculto_en || o.estado_verificacion !== 'aprobada') return fail(404, 'No encontrado')
   await req.sql('insert into eventos_adopcion (animal_id, ocurrido_en) values ($1, $2)', [a.id, now()])
   return {
     id: a.id, nombre: a.nombre, especie: a.especie, raza: a.raza, edad_estimada: a.edad_estimada, estado_salud: a.estado_salud, historia: a.historia, foto_url: a.foto_url, publicado_en: a.publicado_en,
@@ -105,7 +105,7 @@ const guardarAnimal = (sql: Sql, a: Animal) => sql(`insert into animales (id, on
 
 on('GET', '/ong/animales', async req => {
   const o = await miOng(req)
-  return req.sql(`select a.*, (a.estado <> 'adoptado' and $2) as publicado,
+  return req.sql(`select a.*, (a.estado <> 'adoptado' and a.oculto_en is null and $2) as publicado,
       (select count(*)::int from solicitudes_adopcion s where s.animal_id = a.id and s.estado in ('nueva', 'en_conversacion')) as solicitudes_abiertas,
       (select count(*)::int from eventos_adopcion e where e.animal_id = a.id and e.ocurrido_en > $3) as visitas_7d
     from animales a where a.ong_id = $1 order by a.publicado_en desc`, [o.id, o.estado_verificacion === 'aprobada', hace(7)])
@@ -118,7 +118,7 @@ on('POST', '/ong/animales', async req => {
   const vacia: FichaDatos = { condiciones: [], medicamentos: [], notaEmergencia: '', vacunas: [], alergias: [], tratamientos: [], atenciones: [], alertasCriticas: [] }
   const a: Animal = {
     id: uid(), ong_id: o.id, nombre: d.nombre, especie: d.especie, raza: d.raza ?? null, edad_estimada: d.edad_estimada ?? null, estado_salud: d.estado_salud ?? null, historia: d.historia ?? null,
-    historial_salud: d.historial_salud ?? vacia, foto_url: d.imagen_id ? await fotoPropia(req.sql, d.imagen_id, o.propietario_id) : null, estado: 'disponible', mascota_id: null, publicado_en: now(), prioritario: false,
+    historial_salud: d.historial_salud ?? vacia, foto_url: d.imagen_id ? await fotoPropia(req.sql, d.imagen_id, o.propietario_id) : null, estado: 'disponible', mascota_id: null, publicado_en: now(), prioritario: false, oculto_en: null,
   }
   await guardarAnimal(req.sql, a)
   return { ...a, publicado: o.estado_verificacion === 'aprobada' }

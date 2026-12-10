@@ -114,31 +114,6 @@ on('PATCH', '/admin/usuarios/:id', async req => {
   return { ok: true }
 })
 
-on('GET', '/admin/reportes', async req => {
-  await auth(req, 'admin')
-  return req.sql(`select r.id, r.objeto_tipo, coalesce(r.publicacion_id, r.comentario_id) as objeto_id, r.motivo, r.estado, r.creado_en, ru.nombre_visible as reportante,
-      coalesce(c.texto, p.texto) as contenido, au.nombre_visible as autor, coalesce(c.autor_id, p.autor_id) as autor_id
-    from reportes r join usuarios ru on ru.id = r.reportante_id
-      left join comentarios c on c.id = r.comentario_id left join publicaciones p on p.id = r.publicacion_id
-      left join usuarios au on au.id = coalesce(c.autor_id, p.autor_id)
-    where r.estado = 'abierto' order by r.creado_en`)
-})
-
-on('PATCH', '/admin/reportes/:id', async req => {
-  await auth(req, 'admin')
-  const d = parse(z.object({ decision: z.enum(['ocultar', 'mantener']) }), req.body)
-  const r = await una<{ id: string; objeto_tipo: string; objeto_id: string }>(req.sql, "select id, objeto_tipo, coalesce(publicacion_id, comentario_id) as objeto_id from reportes where id = $1 and estado = 'abierto' for update", [idDe(req.params.id)])
-  if (!r) return fail(404, 'Reporte no disponible')
-  if (d.decision === 'ocultar') {
-    if (r.objeto_tipo === 'comentario') await req.sql("update comentarios set estado = 'oculto' where id = $1", [r.objeto_id])
-    else await req.sql("update publicaciones set estado = 'oculta' where id = $1", [r.objeto_id])
-    // Ocultar el contenido cierra también los demás reportes sobre él.
-    await req.sql("update reportes set estado = 'resuelto_ocultado' where coalesce(publicacion_id, comentario_id) = $1 and estado = 'abierto'", [r.objeto_id])
-  }
-  await req.sql('update reportes set estado = $2 where id = $1', [r.id, d.decision === 'ocultar' ? 'resuelto_ocultado' : 'resuelto_mantenido'])
-  return { ok: true }
-})
-
 const pagosDe = (sql: Sql, pymeIds: string[]) => sql<Pago & { pyme_id: string }>(`select pg.*, s.pyme_id from pagos pg join suscripciones s on s.id = pg.suscripcion_id
   where s.pyme_id = any($1::uuid[]) order by pg.pagado_en`, [pymeIds])
 

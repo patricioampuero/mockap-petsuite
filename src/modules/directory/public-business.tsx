@@ -9,6 +9,7 @@ import { CouponList } from '../promotions/promotions'
 import { PublicFooter, PublicHeader } from '../landing/public-layout'
 import { BranchList, BusinessCatalog, diaLabel, trackEvento } from './directory'
 import { TarjetaChat } from '../chat/chat'
+import { ReportButton } from '../../shared/report-dialog'
 import { directionsUrl, statusForBusiness } from './directory-hours'
 import { ExploreMap, ultimaBusqueda } from './explore'
 import { SELLO, rubroLabel } from './explore-search'
@@ -76,7 +77,7 @@ export function PublicBusiness({ id }: { id: string }) {
           </div>
           {pyme.sin_reclamar
             ? <div className="local-card local-card-login local-card-claim"><p className="muted">{FICHA_PUBLICA.sinConsultas}</p><h2>¿Es tu negocio?</h2><p className="muted">{FICHA_PUBLICA.reclamar}</p><a className="primary" href="#registro">Crear cuenta de Pyme</a></div>
-            : <TarjetaChat tipo="pyme" entidadId={id} nombre={pyme.nombre_comercial} foto={fotoNegocio(pyme)} className="local-card" />}
+            : <><TarjetaChat tipo="pyme" entidadId={id} nombre={pyme.nombre_comercial} foto={fotoNegocio(pyme)} className="local-card" /><ReportButton target={{ tipo: 'negocio', id, autor: pyme.nombre_comercial }} label="Reportar este negocio" /></>}
         </aside>
       </div>
     </main>

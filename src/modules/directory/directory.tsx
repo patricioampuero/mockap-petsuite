@@ -7,6 +7,7 @@ import { Photo, fotoNegocio } from '../../shared/media'
 import { api, clp, errorText, fechaCorta, type ItemCatalogo, type PymePerfil, type PymeResumen, type Comuna, type SucursalPublica } from '../../shared/api'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/feedback'
 import { TarjetaChat } from '../chat/chat'
+import { ReportButton } from '../../shared/report-dialog'
 import { FICHA_PUBLICA } from '../../shared/fichas'
 import { useModalFocus } from '../../shared/accessibility'
 import { directionsUrl, isOpenNow, statusForBusiness, statusForSchedule } from './directory-hours'
@@ -129,6 +130,6 @@ function PymeModal({ id, now, onClose }: { id: string; now: Date; onClose: () =>
         <BusinessCatalog items={pyme.catalogo} onView={itemId => track('vista_item', itemId)} /></>}
     <div className="qr-actions">{pyme.telefono && <a className="secondary" href={`tel:${pyme.telefono}`} onClick={() => track('clic_contacto')}><Phone size={16} /> Llamar</a>}{wa && <a className="primary" href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" onClick={() => track('clic_whatsapp')}><MessageCircle size={16} /> WhatsApp</a>}</div>
     {!pyme.telefono && !wa && <p className="muted">Este negocio no publicó un medio de contacto.</p>}
-    {pyme.sin_reclamar ? <p className="muted">{FICHA_PUBLICA.sinConsultas}</p> : <TarjetaChat tipo="pyme" entidadId={id} nombre={pyme.nombre_comercial} foto={fotoNegocio(pyme)} antesDeAbrir={onClose} />}
+    {pyme.sin_reclamar ? <p className="muted">{FICHA_PUBLICA.sinConsultas}</p> : <><TarjetaChat tipo="pyme" entidadId={id} nombre={pyme.nombre_comercial} foto={fotoNegocio(pyme)} antesDeAbrir={onClose} /><ReportButton target={{ tipo: 'negocio', id, autor: pyme.nombre_comercial }} label="Reportar este negocio" /></>}
      <button className="secondary full" onClick={onClose}>Seguir explorando</button></div></article></div>
 }

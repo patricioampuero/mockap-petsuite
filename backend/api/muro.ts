@@ -72,8 +72,8 @@ on('POST', '/muro', async req => {
     if (u.rol !== 'ong' || d.tipo !== 'adopcion') return fail(403, 'Las adopciones las publican las ONG verificadas')
     const o = await una<{ id: string; comuna_id: number; estado_verificacion: string }>(req.sql, 'select id, comuna_id, estado_verificacion from ongs where propietario_id = $1', [u.id])
     if (!o || o.estado_verificacion !== 'aprobada') return fail(403, 'Tu organización debe estar verificada para difundir en el muro')
-    const a = await una<{ id: string; nombre: string; foto_url: string | null; estado: string }>(req.sql, 'select id, nombre, foto_url, estado from animales where id = $1 and ong_id = $2', [idDe(d.animal_id), o.id])
-    if (!a || a.estado !== 'disponible') return fail(422, 'Solo puedes difundir animales disponibles y publicados')
+    const a = await una<{ id: string; nombre: string; foto_url: string | null; estado: string; oculto_en: string | null }>(req.sql, 'select id, nombre, foto_url, estado, oculto_en from animales where id = $1 and ong_id = $2', [idDe(d.animal_id), o.id])
+    if (!a || a.estado !== 'disponible' || a.oculto_en) return fail(422, 'Solo puedes difundir animales disponibles y publicados')
     if (await una(req.sql, "select 1 from publicaciones where animal_id = $1 and estado = 'publicada'", [a.id])) return fail(409, `${a.nombre} ya está difundido en el muro`)
     Object.assign(p, { comuna_id: o.comuna_id, animal_id: a.id, foto_url: a.foto_url })
   } else {
@@ -169,19 +169,4 @@ on('DELETE', '/muro/comentarios/:cid', async req => {
   await req.sql("update comentarios set estado = 'eliminado' where id = $1", [c.id])
   await req.sql("update reportes set estado = 'resuelto_mantenido' where comentario_id = $1 and estado = 'abierto'", [c.id])
   return undefined
-})
-
-on('POST', '/reportes', async req => {
-  const u = await auth(req)
-  const d = parse(z.object({ objeto_tipo: z.enum(['publicacion', 'comentario']), objeto_id: z.string().min(1), motivo: z.string().trim().min(10, 'Describe el motivo con al menos 10 caracteres').max(200) }), req.body)
-  const objeto = d.objeto_tipo === 'publicacion'
-    ? await una<{ id: string; autor_id: string }>(req.sql, "select id, autor_id from publicaciones where id = $1 and estado = 'publicada'", [idDe(d.objeto_id)])
-    : await una<{ id: string; autor_id: string }>(req.sql, "select id, autor_id from comentarios where id = $1 and estado = 'visible'", [idDe(d.objeto_id)])
-  if (!objeto) return fail(404, 'Contenido no encontrado')
-  if (objeto.autor_id === u.id) return fail(422, 'No puedes reportar tu propio contenido')
-  if (await una(req.sql, "select 1 from reportes where coalesce(publicacion_id, comentario_id) = $1 and reportante_id = $2 and estado = 'abierto'", [objeto.id, u.id])) return fail(409, 'Ya reportaste este contenido; el equipo lo está revisando')
-  const id = uid()
-  await req.sql("insert into reportes (id, reportante_id, objeto_tipo, publicacion_id, comentario_id, motivo, estado, creado_en) values ($1, $2, $3, $4, $5, $6, 'abierto', $7)",
-    [id, u.id, d.objeto_tipo, d.objeto_tipo === 'publicacion' ? objeto.id : null, d.objeto_tipo === 'comentario' ? objeto.id : null, d.motivo, now()])
-  return { id }
 })

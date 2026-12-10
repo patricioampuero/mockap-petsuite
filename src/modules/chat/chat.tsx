@@ -68,7 +68,7 @@ export function ChatHilo({ id, onCambio, onVolver, enVentana, foto }: { id: stri
       {hallazgo && !conv.cerrado && <button type="button" className="secondary msn-cerrar" disabled={cerrando} onClick={() => void cerrar()}><Lock size={15} aria-hidden="true" /> Cerrar chat</button>}
     </header>}
     {error && <p className="form-error msn-error-general" role="alert">{error}</p>}
-    <ListaMensajes mensajes={conv.mensajes} propio={conv.lado} otro={nombre} fotoOtro={foto} vistoEn={conv.visto_en}
+    <ListaMensajes mensajes={conv.mensajes} propio={conv.lado} otro={nombre} fotoOtro={foto} vistoEn={conv.visto_en} reportable={!hallazgo}
       aviso={hallazgo ? <><PawPrint size={15} aria-hidden="true" /> Avisó desde la medalla de {conv.mascota}. No ve tus datos{conv.contacto ? `; dejó este contacto: ${conv.contacto}` : ''}.</> : undefined} />
     <Redactor onEnviar={enviar} placeholder={`Escribe a ${nombre}...`} deshabilitado={conv.cerrado ? (conv.lado === 'tutor' ? 'Cerraste esta conversación.' : 'Esta conversación está cerrada.') : undefined} />
   </div>

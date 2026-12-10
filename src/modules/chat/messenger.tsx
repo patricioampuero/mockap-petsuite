@@ -4,6 +4,7 @@ import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 're
 import { Minus, Send, X } from 'lucide-react'
 import { errorText } from '../../shared/api'
 import { Photo } from '../../shared/media'
+import { ReportButton } from '../../shared/report-dialog'
 import { mensajeChatSchema, MAX_TEXTO_CHAT, type LadoChat } from '../../shared/chat'
 
 const MINUTO = 60_000
@@ -26,10 +27,10 @@ export function AvatarChat({ nombre, foto, chico }: { nombre: string; foto?: str
   return <Photo src={foto} nombre={nombre} className={chico ? 'msn-avatar is-chico' : 'msn-avatar'} />
 }
 
-type MensajeVista = { id?: string; de: LadoChat; texto: string; creado_en: string }
+type MensajeVista = { id?: string; de: LadoChat; texto: string; creado_en: string; oculto?: boolean }
 
 /** Burbujas de una conversación. propio = el lado de quien mira; vistoEn = hasta cuándo leyó el otro lado. */
-export function ListaMensajes({ mensajes, propio, otro, fotoOtro, vistoEn, aviso }: { mensajes: MensajeVista[]; propio: LadoChat; otro: string; fotoOtro?: string | null; vistoEn: string | null; aviso?: ReactNode }) {
+export function ListaMensajes({ mensajes, propio, otro, fotoOtro, vistoEn, aviso, reportable }: { mensajes: MensajeVista[]; propio: LadoChat; otro: string; fotoOtro?: string | null; vistoEn: string | null; aviso?: ReactNode; reportable?: boolean }) {
   const lista = useRef<HTMLOListElement>(null)
   // Al llegar mensajes nuevos, la lista baja hasta el último sin mover la página.
   useEffect(() => { const el = lista.current; if (el) el.scrollTop = el.scrollHeight }, [mensajes.length])
@@ -47,7 +48,8 @@ export function ListaMensajes({ mensajes, propio, otro, fotoOtro, vistoEn, aviso
         {conHora && <li className="msn-separador"><time dateTime={m.creado_en}>{separador(m.creado_en)}</time></li>}
         <li className={`msn-fila${mio ? ' es-mia' : ''}${inicio ? ' es-inicio' : ''}${fin ? ' es-fin' : ''}`}>
           {!mio && <span className="msn-fila-avatar" aria-hidden="true">{fin && <AvatarChat nombre={otro} foto={fotoOtro} chico />}</span>}
-          <p className="msn-burbuja" title={new Date(m.creado_en).toLocaleString('es-CL')}><span className="sr-only">{mio ? 'Tú' : otro}, {hora(new Date(m.creado_en))}: </span>{m.texto}</p>
+          <p className={`msn-burbuja${m.oculto ? ' es-quitado' : ''}`} title={new Date(m.creado_en).toLocaleString('es-CL')}><span className="sr-only">{mio ? 'Tú' : otro}, {hora(new Date(m.creado_en))}: </span>{m.texto}</p>
+          {reportable && !mio && !m.oculto && m.id && <ReportButton target={{ tipo: 'mensaje', id: m.id, autor: otro }} label="Reportar" className="msn-reportar" />}
         </li>
       </Fragment>
     })}

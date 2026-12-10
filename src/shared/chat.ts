@@ -57,7 +57,8 @@ export function correoMensajeHallador(tutor: string, mascota: string, base: stri
 // ---------- Tipos ----------
 export type LadoChat = 'tutor' | 'entidad'
 export type TipoChat = 'pyme' | 'ong' | 'hallazgo'
-export type MensajeChat = { id: string; de: LadoChat; texto: string; creado_en: string }
+/** `oculto`: moderación quitó el mensaje; en `texto` va el aviso, no el contenido original. */
+export type MensajeChat = { id: string; de: LadoChat; texto: string; creado_en: string; oculto?: boolean }
 export type ResumenChat = { id: string; tipo: TipoChat; entidad_id: string; entidad: string; tutor: string; ultimo: MensajeChat | null; sin_leer: number; actualizado_en: string; cerrado: boolean }
 /** visto_en: hasta cuándo leyó el otro lado. mascota y contacto: solo en el chat con quien encontró la mascota. */
 export type Conversacion = ResumenChat & { lado: LadoChat; mensajes: MensajeChat[]; visto_en: string | null; mascota: string | null; contacto: string | null }

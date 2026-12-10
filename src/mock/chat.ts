@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { Session } from '../shared/api'
 import type { ModuloPyme, Rol } from '../shared/permissions'
 import { CONSULTAS_NO_DISPONIBLES } from '../shared/fichas'
+import { MENSAJE_QUITADO } from '../shared/moderacion'
 import {
   avisoPermitido, CHAT_CERRADO, CHAT_NO_DISPONIBLE, chatVigente, CONVERSACION_NO_ENCONTRADA, correoDeContacto, correoMensajeHallador, correoRespuestaTutor,
   enlaceChatHallazgo, etiquetaEntidad, mensajeChatSchema, NEGOCIO_NO_DISPONIBLE, nuevaConversacionSchema, ONG_NO_DISPONIBLE, porActividad, resumenChat,
@@ -30,7 +31,9 @@ const nombreEntidad = (c: ConversacionRow) => etiquetaEntidad({
   hallador: c.hallador_nombre, mascota: mascotaDe(c)?.nombre,
 })
 const tutorDe = (c: ConversacionRow) => db.usuarios.find(u => u.id === c.tutor_id)
-const mensajesDe = (c: ConversacionRow): MensajeChat[] => db.mensajes_chat.filter(m => m.conversacion_id === c.id).sort((a, b) => a.creado_en.localeCompare(b.creado_en)).map(({ id, de, texto, creado_en }) => ({ id, de, texto, creado_en }))
+// Un mensaje que moderación quitó se ve como un aviso; `crudos` devuelve el texto original (exportación de datos del tutor).
+const mensajesDe = (c: ConversacionRow, crudos = false): MensajeChat[] => db.mensajes_chat.filter(m => m.conversacion_id === c.id).sort((a, b) => a.creado_en.localeCompare(b.creado_en))
+  .map(({ id, de, texto, creado_en, oculto_en }) => ({ id, de, texto: oculto_en && !crudos ? MENSAJE_QUITADO : texto, creado_en, oculto: !!oculto_en }))
 const resumenes = (filas: ConversacionRow[], lado: LadoChat) => filas.map(c => resumenChat(c, nombreEntidad(c), tutorDe(c)?.nombre_visible ?? 'Usuario', mensajesDe(c), lado)).sort(porActividad)
 
 function agregarMensaje(c: ConversacionRow, de: LadoChat, autorId: string | null, texto: string): MensajeChat {
@@ -59,7 +62,7 @@ export function abrirChatHallazgo(d: { mascotaId: string; tutorId: string; texto
 
 /** Para la exportación de datos personales (Ley 21.719): los mensajes de las conversaciones del tutor. */
 export const mensajesDelTutor = (tutorId: string) => db.conversaciones.filter(c => c.tutor_id === tutorId)
-  .flatMap(c => mensajesDe(c).map(m => ({ con: nombreEntidad(c), de: m.de, texto: m.texto, creado_en: m.creado_en })))
+  .flatMap(c => mensajesDe(c, true).map(m => ({ con: nombreEntidad(c), de: m.de, texto: m.texto, creado_en: m.creado_en })))
   .sort((a, b) => a.creado_en.localeCompare(b.creado_en))
 
 /** Supresión de la cuenta: sus conversaciones se borran con sus mensajes y enlaces. */
@@ -194,4 +197,5 @@ export function registerChatRoutes({ on, auth, parse, fail, miPyme, miOng, permi
     }
     return { de: m.de, texto: m.texto, creado_en: m.creado_en }
   })
+  return { ladoDe }
 }

@@ -21,6 +21,7 @@ import { DIAS_EVENTOS_CAMPANAS, kpisNegocio, kpisPlataforma } from '../shared/kp
 import { ordenAdopciones, PRIORIDAD_SOLO_DISPONIBLES } from '../shared/prioridad'
 import { aprobarDocumentos, documentosDe, registerDocumentosRoutes } from './documentos'
 import { abrirChatHallazgo, registerChatRoutes } from './chat'
+import { registerModeracionRoutes } from './moderacion'
 
 z.config(z.locales.es())
 
@@ -1147,21 +1148,9 @@ on('DELETE', '/muro/comentarios/:cid', req => {
   return undefined
 })
 
-on('POST', '/reportes', req => {
-  const u = auth(req)
-  const d = parse(z.object({ objeto_tipo: z.enum(['publicacion', 'comentario']), objeto_id: z.string().min(1), motivo: z.string().trim().min(10, 'Describe el motivo con al menos 10 caracteres').max(200) }), req.body)
-  const objeto = d.objeto_tipo === 'publicacion' ? db.publicaciones.find(p => p.id === d.objeto_id && p.estado === 'publicada') : db.comentarios.find(c => c.id === d.objeto_id && c.estado === 'visible')
-  if (!objeto) return fail(404, 'Contenido no encontrado')
-  if (objeto.autor_id === u.id) return fail(422, 'No puedes reportar tu propio contenido')
-  if (db.reportes.some(r => r.objeto_id === d.objeto_id && r.reportante_id === u.id && r.estado === 'abierto')) return fail(409, 'Ya reportaste este contenido; el equipo lo está revisando')
-  const r = { id: uid(), reportante_id: u.id, objeto_tipo: d.objeto_tipo, objeto_id: d.objeto_id, motivo: d.motivo, estado: 'abierto' as const, creado_en: now() }
-  db.reportes.push(r)
-  return { id: r.id }
-})
-
 // Adopción: solo animales disponibles de ONG verificadas son públicos.
 const ongDe = (a: Animal) => db.ongs.find(o => o.id === a.ong_id)
-const visible = (a: Animal) => a.estado === 'disponible' && ongDe(a)?.estado_verificacion === 'aprobada'
+const visible = (a: Animal) => a.estado === 'disponible' && !a.oculto_en && ongDe(a)?.estado_verificacion === 'aprobada'
 
 on('GET', '/adopciones', req => {
   const comuna = req.query.get('comuna'), especie = req.query.get('especie')
@@ -1175,7 +1164,7 @@ on('GET', '/adopciones', req => {
 on('GET', '/adopciones/:id', req => {
   const a = db.animales.find(x => x.id === req.params.id)
   const o = a && ongDe(a)
-  if (!a || !o || a.estado === 'adoptado' || o.estado_verificacion !== 'aprobada') return fail(404, 'No encontrado')
+  if (!a || !o || a.estado === 'adoptado' || a.oculto_en || o.estado_verificacion !== 'aprobada') return fail(404, 'No encontrado')
   db.eventos_adopcion.push({ id: uid(), animal_id: a.id, ocurrido_en: now() })
   return {
     id: a.id, nombre: a.nombre, especie: a.especie, raza: a.raza, edad_estimada: a.edad_estimada, estado_salud: a.estado_salud, historia: a.historia, foto_url: a.foto_url, publicado_en: a.publicado_en,
@@ -1240,8 +1229,8 @@ on('GET', '/ong/animales', req => {
   const o = miOng(req)
   const desde = hace(7)
   return db.animales.filter(a => a.ong_id === o.id).sort((a, b) => b.publicado_en.localeCompare(a.publicado_en)).map(a => ({
-    ...a,
-    publicado: a.estado !== 'adoptado' && o.estado_verificacion === 'aprobada',
+    ...a, oculto_en: a.oculto_en ?? null,
+    publicado: a.estado !== 'adoptado' && !a.oculto_en && o.estado_verificacion === 'aprobada',
     solicitudes_abiertas: db.solicitudes.filter(s => s.animal_id === a.id && (s.estado === 'nueva' || s.estado === 'en_conversacion')).length,
     visitas_7d: db.eventos_adopcion.filter(e => e.animal_id === a.id && e.ocurrido_en > desde).length,
   }))
@@ -1253,7 +1242,7 @@ on('POST', '/ong/animales', req => {
   const d = parse(animalSchema.extend({ imagen_id: z.string().max(60).optional() }), req.body)
   const a: Animal = {
     id: uid(), ong_id: o.id, nombre: d.nombre, especie: d.especie, raza: d.raza ?? null, edad_estimada: d.edad_estimada ?? null, estado_salud: d.estado_salud ?? null, historia: d.historia ?? null,
-    historial_salud: d.historial_salud ?? ficha(), foto_url: d.imagen_id ? fotoPropia(d.imagen_id, o.propietario_id) : null, estado: 'disponible', mascota_id: null, publicado_en: now(), prioritario: false,
+    historial_salud: d.historial_salud ?? ficha(), foto_url: d.imagen_id ? fotoPropia(d.imagen_id, o.propietario_id) : null, estado: 'disponible', mascota_id: null, publicado_en: now(), prioritario: false, oculto_en: null,
   }
   db.animales.push(a)
   return { ...a, publicado: o.estado_verificacion === 'aprobada' }
@@ -1440,29 +1429,6 @@ on('PATCH', '/admin/usuarios/:id', req => {
   return { ok: true }
 })
 
-on('GET', '/admin/reportes', req => {
-  auth(req, 'admin')
-  return db.reportes.filter(r => r.estado === 'abierto').sort((a, b) => a.creado_en.localeCompare(b.creado_en)).map(r => {
-    const o = r.objeto_tipo === 'comentario' ? db.comentarios.find(x => x.id === r.objeto_id) : db.publicaciones.find(x => x.id === r.objeto_id)
-    return { id: r.id, objeto_tipo: r.objeto_tipo, objeto_id: r.objeto_id, motivo: r.motivo, estado: r.estado, creado_en: r.creado_en, reportante: nombreUsuario(r.reportante_id), contenido: o?.texto ?? null, autor: o ? nombreUsuario(o.autor_id) : null, autor_id: o?.autor_id ?? null }
-  })
-})
-
-on('PATCH', '/admin/reportes/:id', req => {
-  auth(req, 'admin')
-  const d = parse(z.object({ decision: z.enum(['ocultar', 'mantener']) }), req.body)
-  const r = db.reportes.find(x => x.id === req.params.id && x.estado === 'abierto')
-  if (!r) return fail(404, 'Reporte no disponible')
-  if (d.decision === 'ocultar') {
-    if (r.objeto_tipo === 'comentario') { const c = db.comentarios.find(x => x.id === r.objeto_id); if (c) c.estado = 'oculto' }
-    else { const p = db.publicaciones.find(x => x.id === r.objeto_id); if (p) p.estado = 'oculta' }
-    // Ocultar el contenido cierra también los demás reportes sobre él.
-    for (const x of db.reportes) if (x.objeto_id === r.objeto_id && x.estado === 'abierto') x.estado = 'resuelto_ocultado'
-  }
-  r.estado = d.decision === 'ocultar' ? 'resuelto_ocultado' : 'resuelto_mantenido'
-  return { ok: true }
-})
-
 on('GET', '/admin/pymes', req => {
   auth(req, 'admin', 'asesor')
   const estado = req.query.get('estado') || 'pendiente'
@@ -1543,7 +1509,8 @@ on('PATCH', '/admin/ong/:id/verificacion', req => {
 
 registerSuiteRoutes({ on, auth, parse, fail, miPyme, planDe, estadoPlan, exigirCupo, permisosEnPyme, comunaNombre, nombreUsuario, cuponesDe, visible, sinEnlaces, fecha })
 registerDocumentosRoutes({ on, auth, parse, fail, miPyme })
-registerChatRoutes({ on, auth, parse, fail, miPyme, miOng, permisosEnPyme })
+const { ladoDe } = registerChatRoutes({ on, auth, parse, fail, miPyme, miOng, permisosEnPyme })
+registerModeracionRoutes({ on, auth, parse, fail, visible, ladoDe })
 
 // ---------- Enrutador ----------
 function match(pattern: string, path: string): Record<string, string> | null {

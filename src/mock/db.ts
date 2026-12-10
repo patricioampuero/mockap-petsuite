@@ -5,6 +5,7 @@ import type { ModuloPyme, RolEquipo } from '../shared/permissions'
 import { VERSION_PRIVACIDAD } from '../shared/legal'
 import type { TipoToken } from '../shared/cuentas'
 import type { ArchivoDocumento } from '../shared/documentos'
+import type { TipoReporte } from '../shared/moderacion'
 
 export type Rubro = 'veterinaria' | 'tienda' | 'peluqueria' | 'otro'
 export type Verificacion = 'pendiente' | 'aprobada' | 'rechazada' | 'suspendida'
@@ -47,7 +48,7 @@ export type Publicacion = {
 export type Comentario = { id: string; autor_id: string; publicacion_id: string; texto: string; estado: 'visible' | 'oculto' | 'eliminado'; editado_en: string | null; creado_en: string }
 export type Reaccion = { publicacion_id: string; usuario_id: string }
 export type Guardado = { publicacion_id: string; usuario_id: string }
-export type Reporte = { id: string; reportante_id: string; objeto_tipo: 'publicacion' | 'comentario'; objeto_id: string; motivo: string; estado: 'abierto' | 'resuelto_ocultado' | 'resuelto_mantenido'; creado_en: string }
+export type Reporte = { id: string; reportante_id: string; objeto_tipo: TipoReporte; objeto_id: string; motivo: string; estado: 'abierto' | 'resuelto_ocultado' | 'resuelto_mantenido' | 'resuelto_restaurado'; creado_en: string; resuelto_en?: string | null; resuelto_por?: string | null }
 // Perfil público editable por la ONG, con una portada opcional. Lo publicado es la última versión aprobada por el asesor.
 export type OngPerfil = {
   mision: string; como_ayudar: string; necesidades: string[]; voluntariado: string; horario_visitas: string
@@ -60,7 +61,7 @@ export type Ong = {
   id: string; propietario_id: string; nombre: string; tipo: 'refugio' | 'rescatista_independiente' | 'agrupacion'; descripcion: string | null; comuna_id: number; contacto: string | null; redes_sociales: string | null
   estado_verificacion: 'pendiente' | 'aprobada' | 'rechazada'; perfil_publicado: OngPerfil | null; perfil_borrador: OngPerfil | null; perfil_estado: 'sin_enviar' | 'en_revision' | 'publicado' | 'rechazado'; perfil_motivo: string | null; creado_en: string
 }
-export type Animal = { id: string; ong_id: string; nombre: string; especie: string; raza: string | null; edad_estimada: string | null; estado_salud: string | null; historia: string | null; historial_salud: FichaDatos; foto_url: string | null; estado: 'disponible' | 'en_proceso' | 'adoptado'; mascota_id: string | null; publicado_en: string; prioritario: boolean }
+export type Animal = { id: string; ong_id: string; nombre: string; especie: string; raza: string | null; edad_estimada: string | null; estado_salud: string | null; historia: string | null; historial_salud: FichaDatos; foto_url: string | null; estado: 'disponible' | 'en_proceso' | 'adoptado'; mascota_id: string | null; publicado_en: string; prioritario: boolean; oculto_en?: string | null }
 export type Solicitud = { id: string; animal_id: string; solicitante_nombre: string | null; solicitante_contacto: string | null; mensaje: string; estado: 'nueva' | 'en_conversacion' | 'concretada' | 'cerrada'; creado_en: string }
 export type EventoAdopcion = { id: string; animal_id: string; ocurrido_en: string }
 // Publicidad sin imágenes: texto, tono de color y un destino interno. Siempre pasa por el asesor.
@@ -89,7 +90,7 @@ export type ConversacionRow = {
 }
 /** Enlace privado de quien encontró la mascota. En la demo se guarda tal cual; el API guarda su SHA-256. */
 export type SecretoChatRow = { secreto: string; conversacion_id: string; creado_en: string }
-export type MensajeChatRow = { id: string; conversacion_id: string; de: 'tutor' | 'entidad'; autor_id: string | null; texto: string; creado_en: string }
+export type MensajeChatRow = { id: string; conversacion_id: string; de: 'tutor' | 'entidad'; autor_id: string | null; texto: string; creado_en: string; oculto_en?: string | null }
 export type Imagen = { id: string; dueno_id: string; tipo: string; datos: string; bytes: number; creado_en: string }
 /** Documento de validación de un negocio (src/shared/documentos.ts). En la demo, los archivos grandes van sin datos. */
 export type DocumentoPyme = ArchivoDocumento & { pyme_id: string; datos: string | null; subido_por: string | null; revisado_por: string | null }

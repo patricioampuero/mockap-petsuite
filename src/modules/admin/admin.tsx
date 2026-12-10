@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BriefcaseBusiness, Check, Eye, HeartHandshake, MousePointerClick, QrCode, Search, ShieldAlert, ShieldCheck, Store, Ticket, TrendingUp, Wallet } from 'lucide-react'
+import { BriefcaseBusiness, Check, Eye, HeartHandshake, MousePointerClick, QrCode, Search, ShieldAlert, ShieldCheck, Store, Ticket, Trash2, TrendingUp, Undo2, Wallet } from 'lucide-react'
 import { Metric } from '../../shared/metric'
 import { ProfileCover } from '../../shared/profile-cover'
 import { api, clp, errorText, iniciales } from '../../shared/api'
@@ -9,6 +9,7 @@ import { Approvals, Collections, NewAccounts, PrivacyAdmin, SentEmails } from '.
 import { PlanBadge } from '../plans/plans-ui'
 import { PLANES, type PlanCodigo } from '../plans/plans'
 import { rolLabel as rolLargo } from '../../shared/permissions'
+import { ETIQUETA_DECISION, ETIQUETA_TIPO_REPORTE, TIPOS_REPORTE, type TipoReporte } from '../../shared/moderacion'
 import { EmptyState, ErrorState, LoadingState, PermissionState } from '../../shared/feedback'
 
 type OngPendiente = { id: string; nombre: string; tipo: string; descripcion: string | null; contacto: string | null; comuna: string; estado_verificacion: string; animales: number }
@@ -18,7 +19,7 @@ type Resumen = {
   kpis?: { visitas_30d: number; contactos_30d: number; tasa_contacto: number | null; canjes_30d: number; negocios_top: { nombre: string; visitas: number }[]; ong_top: { ong: string; canjes: number }[] }
 }
 type Usuario = AccountSummary & { correo: string; rol: string; estado: 'activo' | 'suspendido' | 'eliminado' }
-type Reporte = { id: string; objeto_tipo: string; objeto_id: string; motivo: string; creado_en: string; reportante: string; contenido: string | null; autor: string | null; autor_id: string | null }
+type Reporte = { id: string; objeto_tipo: TipoReporte; objeto_id: string; motivo: string; estado: string; creado_en: string; resuelto_en: string | null; resuelto_por: string | null; reportante: string; contenido: string | null; autor: string | null; autor_id: string | null; contexto: string | null; restaurable: boolean }
 type PymePendiente = { id: string; nombre_comercial: string; rut_empresa: string; rubro: string; comuna: string; estado_verificacion: string; solicitud?: 'alta' | 'renovacion'; plan?: string | null; plan_vigente: string; canal: 'transferencia' | 'orcob' | 'mercadopago' | null; referencia: string | null; monto_clp: number; sucursales: number; equipo: number; documentos_subidos?: number; documentos_faltan?: string[] }
 
 const rolLabel: Record<string, string> = { tutor: 'Tutor', pyme: 'Pyme', jefe_local: 'Jefe de local', clinico: 'Clínico', asesor: 'Asesor', admin: 'Administrador', ong: 'ONG' }
@@ -97,23 +98,42 @@ function Users() {
       {users && shown.length === 0 && <EmptyState title="Sin usuarios para este filtro" description="Prueba otra búsqueda o cambia el estado." action="Ver todos" onAction={() => { setQuery(''); setFilter('Todos') }} />}</div>{selected && <SuspensionReview key={`${selected.user.id}-${selected.view}`} user={selected.user} initialView={selected.view} onClose={() => setSelected(null)} onConfirmed={load} />}</section>
 }
 
-// UC-20 · Cola de reportes, más antiguos primero. Ocultar o mantener; reincidencia → suspender al autor (UC-21).
+// UC-20 · Cola de reportes (más antiguos primero) e historial. Quitar o mantener; lo quitado se puede restaurar.
+// Reincidencia en el muro → suspender al autor (UC-21).
 function Moderation() {
+  const [tab, setTab] = useState<'abiertos' | 'resueltos'>('abiertos')
   const [reports, setReports] = useState<Reporte[] | null>(null)
+  const [pendientes, setPendientes] = useState<number | null>(null)
   const [selected, setSelected] = useState<Reporte | null>(null)
   const [query, setQuery] = useState('')
+  const [tipo, setTipo] = useState<'todos' | TipoReporte>('todos')
   const [error, setError] = useState('')
-  const load = useCallback(() => api<Reporte[]>('/admin/reportes').then(setReports).catch(e => setError(errorText(e))), [])
-  useEffect(() => { void load() }, [load])
-  const decide = async (r: Reporte, decision: 'ocultar' | 'mantener') => { try { await api(`/admin/reportes/${r.id}`, { method: 'PATCH', body: { decision } }); await load() } catch (e) { setError(errorText(e)) } }
-  const shown = (reports || []).filter(r => `${r.autor} ${r.contenido} ${r.motivo}`.toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')))
-  const n = reports?.length ?? 0
-  return <section className="page admin-page moderation-page"><div className="page-title"><div><p className="eyebrow">MODERACIÓN DEL MURO</p><h1>Reportes de contenido</h1><p className="muted">Revisa cada reporte contra las normas de la comunidad y decide.</p></div><span className="moderation-title-count">{n} {n === 1 ? 'pendiente' : 'pendientes'}</span></div>
-    <section className="moderation-panel" aria-label="Cola de reportes"><div className="moderation-panel-header"><div><p className="eyebrow">CASOS ABIERTOS</p><h2>Cola de revisión</h2><p className="muted">{n ? 'Ordenados del más antiguo al más reciente.' : 'Todos los reportes han sido revisados.'}</p></div><label className="moderation-search"><Search size={18} aria-hidden="true" /><span className="sr-only">Buscar reporte</span><input type="search" placeholder="Buscar autor o contenido" value={query} onChange={e => setQuery(e.target.value)} /></label></div>
+  const [busy, setBusy] = useState<string | null>(null)
+  const load = useCallback(async () => {
+    try {
+      const [lista, abiertos] = await Promise.all([api<Reporte[]>(`/admin/reportes?estado=${tab}`), tab === 'abiertos' ? Promise.resolve(null) : api<Reporte[]>('/admin/reportes')])
+      setReports(lista); setPendientes(abiertos ? abiertos.length : lista.length); setError('')
+    } catch (e) { setError(errorText(e)) }
+  }, [tab])
+  useEffect(() => { setReports(null); void load() }, [load])
+  const act = async (r: Reporte, accion: () => Promise<unknown>) => { setBusy(r.id); try { await accion(); await load() } catch (e) { setError(errorText(e)) } finally { setBusy(null) } }
+  const decide = (r: Reporte, decision: 'ocultar' | 'mantener') => act(r, () => api(`/admin/reportes/${r.id}`, { method: 'PATCH', body: { decision } }))
+  const restaurar = (r: Reporte) => act(r, () => api(`/admin/reportes/${r.id}/restaurar`, { method: 'POST' }))
+  const shown = (reports || []).filter(r => (tipo === 'todos' || r.objeto_tipo === tipo) && `${r.autor} ${r.contenido} ${r.motivo} ${r.contexto}`.toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')))
+  const n = pendientes ?? 0
+  const historial = tab === 'resueltos'
+  const cuando = (r: Reporte) => new Date(r.resuelto_en ?? r.creado_en).toLocaleString('es-CL')
+  return <section className="page admin-page moderation-page"><div className="page-title"><div><p className="eyebrow">MODERACIÓN</p><h1>Reportes de contenido</h1><p className="muted">Revisa cada reporte contra las normas de la comunidad. Lo que quitas se puede restaurar desde el historial.</p></div><span className="moderation-title-count">{n} {n === 1 ? 'pendiente' : 'pendientes'}</span></div>
+    <section className="moderation-panel" aria-label={historial ? 'Historial de reportes' : 'Cola de reportes'}><div className="moderation-panel-header"><div><p className="eyebrow">{historial ? 'RESUELTOS' : 'CASOS ABIERTOS'}</p><h2>{historial ? 'Historial de decisiones' : 'Cola de revisión'}</h2><p className="muted">{historial ? 'Las últimas decisiones, de la más reciente a la más antigua.' : n ? 'Ordenados del más antiguo al más reciente.' : 'Todos los reportes han sido revisados.'}</p></div><label className="moderation-search"><Search size={18} aria-hidden="true" /><span className="sr-only">Buscar reporte</span><input type="search" placeholder="Buscar autor o contenido" value={query} onChange={e => setQuery(e.target.value)} /></label></div>
+      <div className="user-filters" role="group" aria-label="Vista de reportes">{([['abiertos', 'Por revisar'], ['resueltos', 'Historial']] as const).map(([v, t]) => <button type="button" key={v} className={tab === v ? 'category-tab active' : 'category-tab'} aria-pressed={tab === v} onClick={() => setTab(v)}>{t}</button>)}</div>
+      <div className="user-filters" role="group" aria-label="Tipo de contenido">{(['todos', ...TIPOS_REPORTE] as const).map(v => <button type="button" key={v} className={tipo === v ? 'category-tab active' : 'category-tab'} aria-pressed={tipo === v} onClick={() => setTipo(v)}>{v === 'todos' ? 'Todos' : ETIQUETA_TIPO_REPORTE[v]}</button>)}</div>
       {!reports && !error && <LoadingState label="Cargando reportes" />}
       {error && !reports && <ErrorState message={error} onRetry={() => void load()} />}
       {error && reports && <p className="form-error" role="alert">{error}</p>}
-      {reports && (shown.length ? <div className="moderation-list">{shown.map(r => <article className="moderation-row" key={r.id}><div className="moderation-identity"><div className="avatar moderation-avatar">{iniciales(r.autor || '??')}</div><div><h3>{r.autor || 'Autor desconocido'}</h3><p>“{r.contenido || 'Contenido no disponible'}”</p><p><small>{r.objeto_tipo === 'comentario' ? 'Comentario · ' : ''}Motivo: {r.motivo} · Reportó {r.reportante} · {new Date(r.creado_en).toLocaleString('es-CL')}</small></p></div></div><div className="moderation-actions"><button type="button" className="secondary" onClick={() => decide(r, 'mantener')}><Check size={16} /> Mantener</button><button type="button" className="secondary" onClick={() => decide(r, 'ocultar')}><ShieldAlert size={16} /> Ocultar</button><button type="button" className="primary" disabled={!r.autor_id} onClick={() => setSelected(r)}><ShieldAlert size={16} /> Ocultar y suspender</button></div></article>)}</div> : <EmptyState title={query ? 'Sin resultados' : 'Todo al día'} description={query ? 'Prueba con otra búsqueda.' : 'No hay reportes por revisar.'} action={query ? 'Quitar búsqueda' : undefined} onAction={() => setQuery('')} />)}
+      {reports && (shown.length ? <div className="moderation-list">{shown.map(r => <article className="moderation-row" key={r.id}><div className="moderation-identity"><div className="avatar moderation-avatar">{iniciales(r.autor || '??')}</div><div><h3>{r.autor || 'Autor desconocido'}</h3><p><span className="chip">{ETIQUETA_TIPO_REPORTE[r.objeto_tipo]}</span>{r.contexto && <small> {r.contexto}</small>}</p><p>“{r.contenido || 'Contenido no disponible'}”</p><p><small>Motivo: {r.motivo} · Reportó {r.reportante} · {new Date(r.creado_en).toLocaleString('es-CL')}</small></p>{historial && <p><span className={`chip ${r.estado === 'resuelto_ocultado' ? 'chip-alert' : r.estado === 'resuelto_restaurado' ? 'chip-info' : 'chip-ok'}`}>{ETIQUETA_DECISION[r.estado]}</span> <small>{r.resuelto_por ? `por ${r.resuelto_por} · ` : ''}{cuando(r)}</small></p>}</div></div>
+        <div className="moderation-actions">{historial
+          ? r.restaurable ? <button type="button" className="secondary" disabled={busy === r.id} onClick={() => void restaurar(r)}><Undo2 size={16} /> Restaurar contenido</button> : r.estado === 'resuelto_ocultado' ? <small className="muted">No se puede restaurar: el contenido ya no existe</small> : null
+          : <><button type="button" className="secondary" disabled={busy === r.id} onClick={() => void decide(r, 'mantener')}><Check size={16} /> Mantener</button><button type="button" className="secondary" disabled={busy === r.id} onClick={() => void decide(r, 'ocultar')}><Trash2 size={16} /> Quitar contenido</button>{(r.objeto_tipo === 'publicacion' || r.objeto_tipo === 'comentario') && <button type="button" className="primary" disabled={!r.autor_id} onClick={() => setSelected(r)}><ShieldAlert size={16} /> Quitar y suspender</button>}</>}</div></article>)}</div> : <EmptyState title={query || tipo !== 'todos' ? 'Sin resultados' : historial ? 'Sin decisiones todavía' : 'Todo al día'} description={query || tipo !== 'todos' ? 'Prueba con otra búsqueda o tipo de contenido.' : historial ? 'Aquí aparecerán los reportes que resuelvas.' : 'No hay reportes por revisar.'} action={query || tipo !== 'todos' ? 'Quitar filtros' : undefined} onAction={() => { setQuery(''); setTipo('todos') }} />)}
     </section>{selected?.autor_id && <SuspensionReview key={selected.id} user={{ id: selected.autor_id, nombre_visible: selected.autor || 'Autor desconocido' }} relatedReportId={selected.id} onClose={() => setSelected(null)} onConfirmed={load} />}</section>
 }
 
