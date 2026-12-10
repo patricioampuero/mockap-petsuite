@@ -80,7 +80,7 @@ export async function permisosDe(sql: Sql, u: Pick<Usuario, 'id' | 'rol'>): Prom
   return []
 }
 
-export type Correo = { id: string; para: string; asunto: string; cuerpo: string; tipo: 'bienvenida' | 'verificacion' | 'restablecer' | 'cuenta_creada' | 'cuenta_equipo' | 'aprobacion' | 'convenio' | 'cobranza' | 'privacidad' | 'premio' | 'aviso_qr' | 'recordatorio_vacuna'; enviado_en: string }
+export type Correo = { id: string; para: string; asunto: string; cuerpo: string; tipo: 'bienvenida' | 'verificacion' | 'restablecer' | 'cuenta_creada' | 'cuenta_equipo' | 'aprobacion' | 'convenio' | 'cobranza' | 'privacidad' | 'premio' | 'aviso_qr' | 'recordatorio_vacuna' | 'cita'; enviado_en: string }
 
 // ---------- Correo ----------
 // Con RESEND_API_KEY y MAIL_FROM, el correo sale por Resend y la bandeja (tabla correos) guarda una copia sin el

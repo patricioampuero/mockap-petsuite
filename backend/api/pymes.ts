@@ -14,6 +14,7 @@ import { avisoSolicitud, correoSolicitudPlan, MERCADO_PAGO_NO_DISPONIBLE, ORCOB_
 import { crearPreferencia, mercadoPagoDisponible, mpSimuladoPara, mpSimuladoParaCorreo, urlPagoSimulado, verificarPagoMp } from './mercadopago'
 import { fotoPropia, liberarImagen } from './imagenes'
 import { ordenarEspecies } from '../../src/shared/atencion'
+import { agendaPermitida } from '../../src/shared/agenda'
 import {
   cargarVitrina, equipoPublico, EN_VITRINA, estadoPlanDe, exigirCupo, ITEM, itemDe, itemsPublicosDe, miPyme, ofertaVigente, permisosEnPyme, planDe, PYME, pymeResumen, pymeResumenDe,
   suscripcionesDe, ultimaDe, usoPyme, type Item, type Pyme, type Suscripcion,
@@ -85,7 +86,7 @@ on('POST', '/pymes', async req => {
     id: uid(), propietario_id: u.id, nombre_comercial: d.nombre_comercial, rut_empresa: d.rut_empresa, rubro: d.rubro, descripcion: d.descripcion ?? null, comuna_id: d.comuna_id,
     direccion: d.direccion ?? null, latitud: d.latitud != null ? String(d.latitud) : null, longitud: d.longitud != null ? String(d.longitud) : null,
     telefono: d.telefono ?? null, whatsapp: d.whatsapp ?? null, horario: {}, servicios: [], foto_portada: null, estado_verificacion: 'pendiente', creado_en: now(), origen: 'registro',
-    urgencias_24h: false, a_domicilio: false, especies: [],
+    urgencias_24h: false, a_domicilio: false, especies: [], agenda_activa: false,
   }
   await req.sql(`insert into pymes (id, propietario_id, nombre_comercial, rut_empresa, rubro, descripcion, comuna_id, direccion, latitud, longitud, telefono, whatsapp, estado_verificacion, creado_en)
     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
@@ -162,10 +163,12 @@ on('PATCH', '/pymes/:id/perfil', async req => {
     horario: Object.fromEntries(Object.entries(d.horario).filter(([, h]) => h)), servicios: [...new Set(d.servicios)], foto_portada: d.foto_portada,
     // Si no vienen, se conservan (src/shared/atencion.ts).
     urgencias_24h: d.urgencias_24h ?? p.urgencias_24h, a_domicilio: d.a_domicilio ?? p.a_domicilio, especies: d.especies ? ordenarEspecies(d.especies) : p.especies,
+    // La agenda solo existe en los rubros que atienden con hora.
+    agenda_activa: agendaPermitida(p.rubro) && (d.agenda_activa ?? !!p.agenda_activa),
   })
   await req.sql(`update pymes set nombre_comercial = $2, descripcion = $3, comuna_id = $4, direccion = $5, telefono = $6, whatsapp = $7, latitud = $8, longitud = $9,
-    horario = $10::jsonb, servicios = $11::text[], foto_portada = $12, urgencias_24h = $13, a_domicilio = $14, especies = $15::text[] where id = $1`,
-  [p.id, p.nombre_comercial, p.descripcion, p.comuna_id, p.direccion, p.telefono, p.whatsapp, p.latitud, p.longitud, JSON.stringify(p.horario), p.servicios, p.foto_portada, p.urgencias_24h, p.a_domicilio, p.especies])
+    horario = $10::jsonb, servicios = $11::text[], foto_portada = $12, urgencias_24h = $13, a_domicilio = $14, especies = $15::text[], agenda_activa = $16 where id = $1`,
+  [p.id, p.nombre_comercial, p.descripcion, p.comuna_id, p.direccion, p.telefono, p.whatsapp, p.latitud, p.longitud, JSON.stringify(p.horario), p.servicios, p.foto_portada, p.urgencias_24h, p.a_domicilio, p.especies, p.agenda_activa])
   return perfilCompleto(req.sql, p)
 })
 

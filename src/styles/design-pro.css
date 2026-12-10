@@ -1289,3 +1289,62 @@ body:has(.modal-backdrop, .sidebar.is-open) .msn-dock { display: none; }
   .cert-page .cert-facts div { border-color: #888; }
   .cert-page .no-print { display: none !important; }
 }
+
+/* ---------- Perfil clínico, fase 4: agenda de citas ---------- */
+.agenda-tarjeta { display: grid; gap: 12px; margin: var(--space-5) 0; padding: 18px 20px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-bg-surface-adjusted); }
+.agenda-tarjeta.local-card { margin: 0; }
+.agenda-tarjeta h2 { margin: 0; font-size: 1.1rem; }
+.agenda-tarjeta p { margin: 0; }
+.agenda-tarjeta > .primary { justify-self: stretch; text-align: center; }
+.agenda-tarjeta > .text-button { justify-self: center; text-decoration: none; }
+.agenda-tarjeta-cabeza { display: flex; align-items: center; gap: 12px; }
+.agenda-tarjeta-cabeza .eyebrow { margin: 0 0 2px; }
+.agenda-icono { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--color-info-soft); color: var(--color-accent-solid); }
+.agenda-form { display: grid; gap: 12px; }
+.agenda-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.agenda-form legend { margin-bottom: 6px; color: var(--color-text-primary); font-size: 0.86rem; font-weight: 700; }
+.agenda-form legend small { color: var(--color-text-secondary); font-weight: 500; }
+.agenda-form label { display: grid; gap: 6px; color: var(--color-text-primary); font-size: 0.86rem; font-weight: 700; }
+.agenda-form input, .agenda-form select { width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); font: 400 0.92rem var(--font-body); }
+.agenda-form .form-error { margin: 0; }
+.agenda-dias { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.agenda-dia { display: grid; flex: none; min-width: 56px; padding: 6px 8px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); font: 500 0.8rem var(--font-body); line-height: 1.25; text-align: center; cursor: pointer; }
+.agenda-dia span { color: var(--color-text-secondary); text-transform: capitalize; }
+.agenda-dia strong { font-size: 0.92rem; }
+.agenda-turnos { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; }
+.agenda-turno { min-height: 38px; padding: 6px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-pill); background: var(--color-bg-surface); color: var(--color-text-primary); font: 600 0.86rem var(--font-body); cursor: pointer; }
+.agenda-dia.active, .agenda-turno.active { border-color: var(--color-accent-solid); background: var(--color-info-soft); box-shadow: inset 0 0 0 1px var(--color-accent-solid); }
+.agenda-dia.active span { color: var(--color-text-primary); }
+.agenda-mias { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.agenda-mias li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--color-bg-surface); font-size: 0.86rem; }
+.agenda-mias li > span:first-of-type { flex: 1 1 140px; }
+.agenda-listo { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 var(--space-4); padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-success-soft); color: var(--color-text-primary); font-size: 0.9rem; }
+.agenda-tarjeta .agenda-listo { margin: 0; }
+.agenda-listo svg { flex: none; margin-top: 3px; color: var(--color-status-success); }
+.agenda-listo a, .agenda-cita-lugar a { color: var(--color-accent-strong); font-weight: 700; }
+.agenda-cita-lugar { gap: 2px 10px !important; }
+.agenda-cita-lugar span { display: inline-flex; align-items: center; gap: 4px; }
+.agenda-page .settings-card { margin-bottom: var(--space-4); }
+.agenda-page .settings-card h2 { margin: 0 0 12px; font-size: 1.1rem; }
+.agenda-page .page-title { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.agenda-page .page-title > .secondary { display: inline-flex; align-items: center; gap: 6px; }
+.agenda-page .user-filters { margin-bottom: var(--space-4); }
+.agenda-cuenta { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-left: 6px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--color-bg-surface-adjusted); color: var(--color-text-primary); font-size: 0.78rem; }
+.agenda-aviso { display: flex; align-items: flex-start; gap: 10px; margin-bottom: var(--space-4); }
+.agenda-aviso .text-button { padding: 0; }
+.agenda-lista { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.agenda-cita { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface); }
+.agenda-cita p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
+.agenda-cita-hora { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--color-text-primary); }
+.agenda-cita-hora .chip { margin-left: auto; }
+.agenda-nota { color: var(--color-text-secondary); font-size: 0.88rem; font-style: italic; }
+.agenda-cita-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.agenda-cita-acciones button, .agenda-cita > .text-button { display: inline-flex; align-items: center; gap: 6px; }
+.agenda-cita > .text-button { justify-self: start; padding: 4px 0; }
+.agenda-modal label { margin: 14px 0 6px; }
+.agenda-modal textarea { width: 100%; padding: 10px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); font: 400 0.92rem var(--font-body); }
+.agenda-modal .modal-actions { margin-top: 12px; }
+@media (max-width: 600px) {
+  .agenda-cita-hora .chip { margin-left: 0; }
+  .agenda-page .page-title > .secondary { width: 100%; justify-content: center; }
+}

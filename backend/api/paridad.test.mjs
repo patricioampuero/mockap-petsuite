@@ -1129,6 +1129,91 @@ test('moderación ampliada: reportes de animales, negocios y mensajes, historial
   assert.ok(pasos > 60)
 })
 
+test('agenda de citas: turnos libres, reservas, confirmación, rechazo, cancelación y correos', async () => {
+  const pasos = await paridad(async (call, semilla) => {
+    const vet = idDe(semilla.pymes, 'nombre_comercial', 'Clínica Veterinaria Sur')
+    const shop = idDe(semilla.pymes, 'nombre_comercial', 'Huellitas Osorno')
+    const ficha = idDe(semilla.pymes, 'nombre_comercial', 'Forrajería Campo Verde')
+    const luna = idDe(semilla.mascotas, 'nombre', 'Luna')
+    await call.login('tutor', 'tutor@petsuite.cl')
+    await entrar(call, 'tutor2', 'veterinaria', 'clinico', 'jefe', 'tienda', 'admin')
+    const { data: { id: ajena } } = await call('POST', '/mascotas', { nombre: 'Pelusa', especie: 'gato' }, 'tutor2')
+    // Los turnos dependen de la hora en que corre cada backend: se comparan por forma.
+    const forma = a => ({ activa: a.activa, duracion: a.duracion, hay_turnos: a.turnos.length > 0 })
+    const perfil = { descripcion: 'Atención clínica.', comuna_id: 1, direccion: 'Bilbao 1200', telefono: '642300000', whatsapp: '', horario: { 'lun-vie': '09:00-19:00', sab: '10:00-14:00', dom: '' }, servicios: [], latitud: -40.57, longitud: -73.13 }
+    await call('PATCH', `/pymes/${vet}/perfil`, { ...perfil, nombre_comercial: 'Clínica Veterinaria Sur', foto_portada: '/img/vet-2.jpg', agenda_activa: 'si' }, 'veterinaria')
+    await call('PATCH', `/pymes/${vet}/perfil`, { ...perfil, nombre_comercial: 'Clínica Veterinaria Sur', foto_portada: '/img/vet-2.jpg', agenda_activa: false }, 'veterinaria')
+    await call('GET', `/pymes/${vet}/agenda`, undefined, null, { comparar: forma })
+    await call('PATCH', `/pymes/${vet}/perfil`, { ...perfil, nombre_comercial: 'Clínica Veterinaria Sur', foto_portada: '/img/vet-2.jpg', agenda_activa: true }, 'veterinaria')
+    // Una tienda no atiende con hora aunque lo pida.
+    await call('PATCH', `/pymes/${shop}/perfil`, { ...perfil, nombre_comercial: 'Huellitas Osorno', foto_portada: '/img/collares.jpg', agenda_activa: true }, 'tienda')
+    await call('GET', `/pymes/${shop}/agenda`, undefined, null, { comparar: forma })
+    await call('GET', `/pymes/${ficha}/agenda`)
+    await call('GET', `/pymes/${crypto.randomUUID()}/agenda`)
+    const { data: agenda } = await call('GET', `/pymes/${vet}/agenda`, undefined, null, { comparar: forma })
+    assert.ok(agenda.turnos.length > 10)
+    const [t1, t2, t3, t4] = agenda.turnos.slice(-4)
+
+    // Reservas rechazadas.
+    const pedir = (body, quien = 'tutor') => call('POST', '/citas', { pyme_id: vet, mascota_id: luna, inicio: t1, motivo: 'Control anual', ...body }, quien)
+    await pedir({}, null)
+    await pedir({}, 'veterinaria')
+    await pedir({ motivo: 'x' })
+    await pedir({ inicio: 'mañana' })
+    await pedir({ pyme_id: crypto.randomUUID() })
+    await pedir({ pyme_id: ficha })
+    await pedir({ mascota_id: crypto.randomUUID() })
+    await pedir({ mascota_id: ajena })
+    await pedir({ pyme_id: shop })
+    await pedir({ inicio: '2020-01-01T13:00:00.000Z' })
+
+    // Tres horas activas como máximo con el mismo negocio; un turno tomado deja de ofrecerse.
+    const { data: c1 } = await pedir({})
+    await pedir({})
+    const { data: c2 } = await pedir({ inicio: t2, motivo: 'Vacuna' })
+    const { data: c3 } = await pedir({ inicio: t3, motivo: 'Baño medicado' })
+    await pedir({ inicio: t4 })
+    const { data: libres } = await call('GET', `/pymes/${vet}/agenda`, undefined, null, { comparar: forma })
+    assert.ok(![t1, t2, t3].some(t => libres.turnos.includes(t)))
+
+    // Quién ve las citas.
+    await call('GET', '/citas', undefined, 'tutor')
+    await call('GET', '/citas', undefined, 'tutor2')
+    await call('GET', '/citas', undefined, 'veterinaria')
+    await call('GET', `/pymes/${vet}/citas`, undefined, 'veterinaria')
+    await call('GET', `/pymes/${vet}/citas`, undefined, 'clinico')
+    await call('GET', `/pymes/${vet}/citas`, undefined, 'jefe')
+    await call('GET', `/pymes/${vet}/citas`, undefined, 'tutor')
+    await call('GET', `/pymes/${crypto.randomUUID()}/citas`, undefined, 'veterinaria')
+
+    // Confirmar y rechazar: solo el negocio.
+    await call('POST', `/citas/${c1.id}/confirmar`, undefined, 'tutor')
+    await call('POST', `/citas/${c1.id}/confirmar`, undefined, 'jefe')
+    await call('POST', `/citas/${crypto.randomUUID()}/confirmar`, undefined, 'veterinaria')
+    await call('POST', `/citas/${c1.id}/confirmar`, undefined, 'veterinaria')
+    await call('POST', `/citas/${c1.id}/confirmar`, undefined, 'veterinaria')
+    await call('POST', `/citas/${c2.id}/rechazar`, { motivo: 'no' }, 'clinico')
+    await call('POST', `/citas/${c2.id}/rechazar`, { motivo: 'Ese día no hay veterinario' }, 'tutor')
+    await call('POST', `/citas/${c2.id}/rechazar`, { motivo: 'Ese día no hay veterinario' }, 'clinico')
+    await call('POST', `/citas/${c2.id}/rechazar`, { motivo: 'Ese día no hay veterinario' }, 'clinico')
+    await call('POST', `/citas/${c2.id}/confirmar`, undefined, 'veterinaria')
+
+    // Cancelar: cualquiera de los dos lados, una sola vez.
+    await call('POST', `/citas/${c1.id}/cancelar`, { motivo: 'x'.repeat(201) }, 'tutor')
+    await call('POST', `/citas/${c1.id}/cancelar`, undefined, 'tutor2')
+    await call('POST', `/citas/${c1.id}/cancelar`, undefined, 'tutor')
+    await call('POST', `/citas/${c1.id}/cancelar`, undefined, 'tutor')
+    await call('POST', `/citas/${c3.id}/cancelar`, { motivo: 'Cerramos por inventario' }, 'veterinaria')
+    // Con los turnos liberados, el mismo horario se puede volver a pedir.
+    await pedir({ inicio: t1, motivo: 'Control anual otra vez' })
+    await call('GET', '/citas', undefined, 'tutor')
+    await call('GET', `/pymes/${vet}/citas`, undefined, 'veterinaria')
+    await call('GET', '/admin/correos', undefined, 'admin', { comparar: cs => cs.filter(c => c.tipo === 'cita') })
+    await call('GET', '/privacidad/mis-datos', undefined, 'tutor', { comparar: d => d.citas })
+  })
+  assert.ok(pasos > 50)
+})
+
 test('cobertura: cada ruta del API se compara con el mock', async () => {
   const { routes } = await import('./core.ts')
   const coincide = (patron, ruta) => {

@@ -13,6 +13,7 @@ export const ordenarEspecies = (lista: string[]) => IDS_ESPECIES.filter(id => li
 export const atencionSchema = {
   urgencias_24h: z.boolean().optional(),
   a_domicilio: z.boolean().optional(),
+  agenda_activa: z.boolean().optional(),
   especies: z.array(z.enum(IDS_ESPECIES, { message: 'Especie no válida' })).max(ESPECIES.length).optional(),
 }
 

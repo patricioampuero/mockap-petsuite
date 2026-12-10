@@ -5,6 +5,7 @@ import { Loading, Photo } from '../../shared/media'
 import { api, emptyFicha, errorText, fechaCorta, type FichaDatos, type RegistroMeta } from '../../shared/api'
 import { usePyme } from '../business/business'
 import { BusinessContacts } from '../business/business-contacts'
+import { AgendaNegocio } from '../agenda/agenda'
 import { EmptyState, ErrorState, LoadingState, PermissionState } from '../../shared/feedback'
 import { useModalFocus } from '../../shared/accessibility'
 import { DIAS_RECORDATORIO, diasHasta, pesosDe } from '../../shared/clinica'
@@ -42,6 +43,7 @@ export function ClinicalArea({ active }: { active: string }) {
   // El personal clínico pertenece a una veterinaria (Pyme): su dueño lo agrega desde Equipo.
   if (!pyme) return <section className="page role-page"><PermissionState description="Aún no perteneces a una veterinaria. Pide al dueño que te agregue desde Equipo." /><button className="secondary" onClick={() => void reload()}>Volver a revisar</button></section>
   if (active === 'contacts' && pyme.permisos.includes('contactos')) return <BusinessContacts pyme={pyme} />
+  if (active === 'agenda' && pyme.permisos.includes('pacientes')) return <AgendaNegocio pyme={pyme} />
   const list = patients || []
   const alerts = list.filter(p => p.alertas && p.alertas.length).length
   const q = query.trim().toLocaleLowerCase('es')

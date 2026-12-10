@@ -9,12 +9,13 @@ import { Photo, rubroFoto } from '../../shared/media'
 import { businessProfileSchema } from '../../shared/validators'
 import { ErrorState, LoadingState } from '../../shared/feedback'
 import { ESPECIES } from '../../shared/atencion'
+import { agendaPermitida } from '../../shared/agenda'
 
 type EditableProfile = PymeResumen & { rut_empresa: string; comuna_id: number; estado_verificacion: string }
 type Draft = {
   nombre_comercial: string; descripcion: string; comuna_id: number; direccion: string; telefono: string; whatsapp: string;
   latitud: string; longitud: string; horario: { 'lun-vie': string; sab: string; dom: string }; servicios: string; foto_portada: string | null
-  urgencias_24h: boolean; a_domicilio: boolean; especies: string[]
+  urgencias_24h: boolean; a_domicilio: boolean; especies: string[]; agenda_activa: boolean
 }
 
 const photos = ['/img/vet-2.jpg', '/img/collares.jpg', '/img/groomer-2.jpg', '/img/accesorios.jpg'] as const
@@ -67,7 +68,7 @@ export function BusinessProfile({ pyme, onSaved }: { pyme: MiPyme; onSaved?: () 
       .then(([p, options]) => {
         if (!alive) return
         setProfile(p); setComunas(options)
-        setForm({ nombre_comercial: p.nombre_comercial, descripcion: p.descripcion || '', comuna_id: p.comuna_id, direccion: p.direccion || '', telefono: p.telefono || '', whatsapp: p.whatsapp || '', latitud: p.latitud || '', longitud: p.longitud || '', horario: { 'lun-vie': p.horario?.['lun-vie'] || '', sab: p.horario?.sab || '', dom: p.horario?.dom || '' }, servicios: (p.servicios || []).join(', '), foto_portada: p.foto_portada || null, urgencias_24h: !!p.urgencias_24h, a_domicilio: !!p.a_domicilio, especies: p.especies ?? [] })
+        setForm({ nombre_comercial: p.nombre_comercial, descripcion: p.descripcion || '', comuna_id: p.comuna_id, direccion: p.direccion || '', telefono: p.telefono || '', whatsapp: p.whatsapp || '', latitud: p.latitud || '', longitud: p.longitud || '', horario: { 'lun-vie': p.horario?.['lun-vie'] || '', sab: p.horario?.sab || '', dom: p.horario?.dom || '' }, servicios: (p.servicios || []).join(', '), foto_portada: p.foto_portada || null, urgencias_24h: !!p.urgencias_24h, a_domicilio: !!p.a_domicilio, especies: p.especies ?? [], agenda_activa: !!p.agenda_activa })
         setLoading(false)
       })
       .catch(e => { if (alive) { setError(errorText(e)); setLoading(false) } })
@@ -122,6 +123,7 @@ export function BusinessProfile({ pyme, onSaved }: { pyme: MiPyme; onSaved?: () 
           <div className="attention-options">
             {pyme.rubro === 'veterinaria' && <label className="attention-option"><input type="checkbox" checked={form.urgencias_24h} onChange={e => set('urgencias_24h', e.target.checked)} /><span><strong>Urgencias 24 horas</strong><small>Atiendes emergencias a cualquier hora, todos los días.</small></span></label>}
             <label className="attention-option"><input type="checkbox" checked={form.a_domicilio} onChange={e => set('a_domicilio', e.target.checked)} /><span><strong>Atención a domicilio</strong><small>Vas a la casa del tutor a atender a la mascota.</small></span></label>
+            {agendaPermitida(pyme.rubro) && <label className="attention-option"><input type="checkbox" checked={form.agenda_activa} onChange={e => set('agenda_activa', e.target.checked)} /><span><strong>Agenda en línea</strong><small>Los tutores piden hora en los turnos libres de tu horario (30 minutos). Tú confirmas cada una en Agenda.</small></span></label>}
           </div>
           {pyme.rubro !== 'tienda' && <fieldset className="attention-species"><legend>Especies que atiendes</legend><div className="chip-row">{ESPECIES.map(e => { const on = form.especies.includes(e.id); return <button type="button" key={e.id} className={on ? 'attention-chip active' : 'attention-chip'} aria-pressed={on} onClick={() => set('especies', on ? form.especies.filter(x => x !== e.id) : [...form.especies, e.id])}>{e.label}</button> })}</div></fieldset>}
         </section>

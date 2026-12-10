@@ -14,9 +14,9 @@ export type Pyme = {
   horario: Record<string, string>; servicios: string[]; foto_portada: string | null; estado_verificacion: 'pendiente' | 'aprobada' | 'rechazada' | 'suspendida'; creado_en: string
   // 'publica': ficha con datos públicos, sin dueño ni RUT (propietario_id y rut_empresa son null en la base).
   origen: 'registro' | 'publica'
-  urgencias_24h: boolean; a_domicilio: boolean; especies: string[]
+  urgencias_24h: boolean; a_domicilio: boolean; especies: string[]; agenda_activa: boolean
 }
-export const PYME = 'p.id, p.propietario_id, p.nombre_comercial, p.rut_empresa, p.rubro, p.descripcion, p.comuna_id, p.direccion, p.latitud, p.longitud, p.telefono, p.whatsapp, p.horario, p.servicios, p.foto_portada, p.estado_verificacion, p.creado_en, p.origen, p.urgencias_24h, p.a_domicilio, p.especies'
+export const PYME = 'p.id, p.propietario_id, p.nombre_comercial, p.rut_empresa, p.rubro, p.descripcion, p.comuna_id, p.direccion, p.latitud, p.longitud, p.telefono, p.whatsapp, p.horario, p.servicios, p.foto_portada, p.estado_verificacion, p.creado_en, p.origen, p.urgencias_24h, p.a_domicilio, p.especies, p.agenda_activa'
 /** En Explorar: negocios validados y fichas con información pública (sin dueño, en gris y sin sello). */
 export const EN_VITRINA = "(p.estado_verificacion = 'aprobada' or p.origen = 'publica')"
 export type Suscripcion = { id: string; pyme_id: string; plan_id: number; inicio: string; fin: string; estado: 'pendiente' | 'activa' | 'vencida' | 'cancelada' }
@@ -162,7 +162,7 @@ export function pymeResumenDe(p: Pyme, v: Vitrina) {
     foto_portada: plan.beneficios.portada ? p.foto_portada ?? null : null,
     servicios: p.servicios ?? [], ofertas: itemsPublicosDe(v.items.get(p.id) ?? [], plan).filter(i => ofertaVigente(i.oferta)).length, destacado: plan.beneficios.destacado,
     sucursales: sucursalesPublicasDe(p, v.sucursales.get(p.id) ?? [], plan, v.comunas), cupones: v.cupones.filter(c => c.pyme_id === p.id), sin_reclamar: p.origen === 'publica',
-    urgencias_24h: p.urgencias_24h, a_domicilio: p.a_domicilio, especies: p.especies ?? [],
+    urgencias_24h: p.urgencias_24h, a_domicilio: p.a_domicilio, especies: p.especies ?? [], agenda_activa: !!p.agenda_activa,
   }
 }
 

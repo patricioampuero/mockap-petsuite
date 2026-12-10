@@ -9,6 +9,7 @@ import { businessContactSchema, businessProfileSchema, businessReplySchema, user
 import { DIAS_GRACIA, DIAS_PERIODO, PLANES, PLAN_GRATIS, dentroDelLimite, etiquetasLimite, limiteTexto, planPorId, type Limites, type Plan } from '../modules/plans/plans'
 import { PERMISOS_ADMIN, PERMISOS_ASESOR, PERMISOS_DUENO, type ModuloPyme } from '../shared/permissions'
 import { ordenarEspecies, type EquipoPublico } from '../shared/atencion'
+import { agendaPermitida } from '../shared/agenda'
 import { crearCobro } from './orcob'
 import { avisarAsesores, baseApp, emitirToken, enviarCorreo, registerSuiteRoutes, segundosDesdeEnvio, usarToken } from './suite'
 import { avisoSolicitud, correoPagoMercadoPago, correoSolicitudPlan, PAGO_LO_CONFIRMA_MP, REFERENCIA_PAGO_SIMULADO, SIN_PAGO_MP, urlPagoSimulado } from '../shared/pagos'
@@ -25,6 +26,7 @@ import { aprobarDocumentos, documentosDe, registerDocumentosRoutes } from './doc
 import { abrirChatHallazgo, registerChatRoutes } from './chat'
 import { registerModeracionRoutes } from './moderacion'
 import { registerCertificadosRoutes } from './certificados'
+import { registerAgendaRoutes } from './agenda'
 
 z.config(z.locales.es())
 
@@ -157,7 +159,7 @@ const pymeResumen = (p: Pyme) => {
     foto_portada: plan.beneficios.portada ? p.foto_portada ?? null : null,
     servicios: p.servicios ?? [], ofertas: itemsPublicos(p.id).filter(i => ofertaVigente(i.oferta)).length, destacado: plan.beneficios.destacado,
     sucursales: sucursalesPublicas(p), cupones: cuponesDe(c => c.pyme_id === p.id), sin_reclamar: p.origen === 'publica',
-    urgencias_24h: p.urgencias_24h ?? false, a_domicilio: p.a_domicilio ?? false, especies: p.especies ?? [],
+    urgencias_24h: p.urgencias_24h ?? false, a_domicilio: p.a_domicilio ?? false, especies: p.especies ?? [], agenda_activa: !!p.agenda_activa,
   }
 }
 // Equipo del perfil público (lista blanca de src/shared/atencion.ts): solo quien el dueño marcó, con cuenta activa.
@@ -683,7 +685,7 @@ on('POST', '/pymes', req => {
     id: uid(), propietario_id: u.id, nombre_comercial: d.nombre_comercial, rut_empresa: d.rut_empresa, rubro: d.rubro, descripcion: d.descripcion ?? null, comuna_id: d.comuna_id,
     direccion: d.direccion ?? null, latitud: d.latitud != null ? String(d.latitud) : null, longitud: d.longitud != null ? String(d.longitud) : null,
     telefono: d.telefono ?? null, whatsapp: d.whatsapp ?? null, horario: {}, servicios: [], estado_verificacion: 'pendiente', origen: 'registro', fuente: null, creado_en: now(),
-    urgencias_24h: false, a_domicilio: false, especies: [],
+    urgencias_24h: false, a_domicilio: false, especies: [], agenda_activa: false,
   }
   db.pymes.push(p)
   // Gratis no genera cobro: la Pyme queda en plan Gratis al aprobarse. Un plan pagado espera la verificación del pago.
@@ -754,6 +756,8 @@ on('PATCH', '/pymes/:id/perfil', req => {
     horario: Object.fromEntries(Object.entries(d.horario).filter(([, h]) => h)), servicios: [...new Set(d.servicios)], foto_portada: d.foto_portada,
     // Si no vienen, se conservan (src/shared/atencion.ts).
     urgencias_24h: d.urgencias_24h ?? p.urgencias_24h, a_domicilio: d.a_domicilio ?? p.a_domicilio, especies: d.especies ? ordenarEspecies(d.especies) : p.especies,
+    // La agenda solo existe en los rubros que atienden con hora.
+    agenda_activa: agendaPermitida(p.rubro) && (d.agenda_activa ?? !!p.agenda_activa),
   })
   return { ...pymeResumen(p), foto_portada: p.foto_portada ?? null, rut_empresa: p.rut_empresa, estado_verificacion: p.estado_verificacion }
 })
@@ -1541,6 +1545,7 @@ registerDocumentosRoutes({ on, auth, parse, fail, miPyme })
 const { ladoDe } = registerChatRoutes({ on, auth, parse, fail, miPyme, miOng, permisosEnPyme })
 registerModeracionRoutes({ on, auth, parse, fail, visible, ladoDe })
 registerCertificadosRoutes({ on, auth, parse, fail, accesoFicha, clinicaConEscritura, registroPropio })
+registerAgendaRoutes({ on, auth, parse, fail, permisosEnPyme })
 
 // ---------- Enrutador ----------
 function match(pattern: string, path: string): Record<string, string> | null {

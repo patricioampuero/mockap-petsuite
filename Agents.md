@@ -1600,3 +1600,43 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
     - El tutor ve los certificados y el adjunto.
     - Se revisó la versión impresa.
     - Sin errores de JavaScript ni desbordamiento horizontal.
+
+### Perfil clínico, fase 4: agenda de citas
+
+- Fecha: 2026-12-10.
+- Rama: `efrax2/perfil-clinico-agenda`, creada sobre `efrax2/perfil-clinico-certificados`, que aún no está en `main`. Se fusiona después de ella.
+- Archivos agregados: `backend/db/migrations/019_agenda_citas.sql`, `backend/api/agenda.ts`, `src/mock/agenda.ts`, `src/shared/agenda.ts` y `src/modules/agenda/agenda.tsx`.
+- Archivos modificados:
+  - API: `backend/api/index.ts`, `backend/api/negocio.ts`, `backend/api/pymes.ts`, `backend/api/auth.ts` y `backend/api/privacidad.ts`.
+  - Mock: `src/mock/server.ts`, `src/mock/suite.ts` y `src/mock/db.ts` (clave `petsuite-mock-db-v14`).
+  - Base: `backend/db/seed.mjs`.
+  - Compartidos: `src/shared/api.ts`, `src/shared/atencion.ts`, `src/shared/limites.ts`, `src/modules/directory/directory-hours.ts` (turnos libres en hora de Chile).
+  - Interfaz: `src/App.tsx`, `src/modules/tutor/tutor.tsx`, `src/modules/business/business.tsx`, `src/modules/business/business-profile.tsx`, `src/modules/clinical/clinical.tsx`, `src/modules/directory/public-business.tsx`, `src/modules/directory/directory.tsx` y `src/styles/design-pro.css`.
+  - Pruebas: `backend/api/paridad.test.mjs` y `src/modules/directory/directory-hours.test.mjs`.
+  - Bitácora: `Agents.md`.
+- Cambio realizado:
+  - **Agenda en línea.** En «Perfil del negocio», la tarjeta Atención suma «Agenda en línea», solo para veterinarias y peluquerías (`agenda_activa`). En otro rubro el API la deja apagada aunque se pida.
+  - **Turnos libres.** Salen del horario semanal del negocio, en bloques de 30 minutos, para los próximos 14 días y con al menos 60 minutos de anticipación, calculados en hora de Chile (verano e invierno). `GET /pymes/:id/agenda` es público y devuelve solo `activa`, la duración y los horarios libres, sin datos de quién reservó. Una ficha con información pública responde 404.
+  - **Pedir hora** (`POST /citas`, solo tutores):
+    - Desde el perfil del negocio (Explorar y el directorio), el tutor elige día, hora, mascota y motivo.
+    - Sin sesión, la tarjeta invita a crear una cuenta.
+    - Rechazos: mascota ajena (403), negocio sin agenda (422), más de 3 horas activas con el mismo negocio (422) y un turno tomado o fuera del horario (409).
+    - Un índice único en la base impide que dos solicitudes tomen el mismo turno, y la ruta bloquea el negocio mientras revisa.
+    - Límite en `src/shared/limites.ts`: 10 solicitudes por cliente y hora.
+    - El dueño del negocio recibe un correo.
+  - **Mis citas** (tutor, `GET /citas`): próximas, anteriores y canceladas, con el estado, el motivo del rechazo y «Cancelar hora». `#citas` abre esta vista (o la agenda, en un negocio).
+  - **Agenda del negocio** (`GET /pymes/:id/citas`), en «Clientes» para el dueño y el equipo con Mensajes, y en «Atención» para el personal clínico:
+    - Pestañas «Por confirmar», «Confirmadas» e «Historial», agrupadas por día.
+    - Muestra la mascota, su especie, el nombre del tutor y el motivo; nunca su correo ni su teléfono.
+    - «Confirmar» (`POST /citas/:id/confirmar`), «Rechazar» con un motivo obligatorio (`…/rechazar`) y «Cancelar» con un motivo opcional (`…/cancelar`, que también usa el tutor). Cada cambio avisa por correo al otro lado.
+    - Si la agenda está apagada, la vista lo dice y lleva al perfil.
+  - **Migración 019**: columna `pymes.agenda_activa`, tabla `citas` con RLS (se borra con la mascota, el tutor o el negocio) y el tipo de correo `cita`.
+  - **Privacidad**: la descarga de datos del tutor incluye sus citas, y la supresión de la cuenta las borra.
+  - Demo: la Clínica Veterinaria Sur tiene la agenda activa.
+- Motivo: fase 4 de las herramientas del clínico, pedida por el usuario.
+- Pendiente: aplicar las migraciones 015 a 019 en la base real y en la de la demo antes de fusionar. Sin la 019, `GET /pymes` falla en el API real. En esta sesión no hay archivos `.env` con las conexiones, así que no se aplicaron.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 72 de 72 y `git diff --check` correcto.
+  - `directory-hours.test.mjs` suma los turnos libres: hora de Chile en verano e invierno, anticipación, turnos ocupados y un horario sin días abiertos.
+  - La paridad suma un guion de agenda en ambos backends: la agenda activa, apagada, de una tienda, de una ficha pública y de un negocio inexistente; las reservas sin sesión, de otro rol, con datos inválidos, en un negocio inexistente o sin agenda, con una mascota ajena y fuera del horario; el turno repetido (409) y la cuarta hora (422); quién ve las citas (tutor, otro tutor, dueño, clínico, jefe de otro local); confirmar, rechazar y cancelar con sus permisos y repeticiones; volver a pedir un turno liberado; los correos y la descarga de datos. Los turnos dependen de la hora en que corre cada backend, así que la agenda se compara por forma.
+  - Edge sobre la build de Pages, a 1366 y 390 px en claro y oscuro: el tutor pide dos horas desde el perfil público (y ve el error sin motivo); la veterinaria confirma una y rechaza la otra (con el error sin motivo); el clínico ve el historial; el tutor ve «Mis citas» y cancela; llegan los cuatro correos; la tarjeta sin sesión y la reserva dentro del modal del directorio. Sin errores de JavaScript ni desbordamiento horizontal.
