@@ -1523,3 +1523,21 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
 - Cambio realizado: se quitaron los textos «Foto lista para guardar» y «La foto se quitará al guardar» de la vista previa de la foto del tutor. La selección se sigue confirmando con «Guardar cambios».
 - Motivo: evitar texto redundante junto a la foto, como pidió el usuario.
 - Verificación ejecutada: `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` y `git diff --check`. No se revisó en el navegador en esta sesión.
+
+### Migraciones 015 y 020 aplicadas en la base real
+
+- Fecha: 2026-12-11.
+- Rama: `patricioampuero/migraciones-015-020-base-real`.
+- Archivos modificados: `Agents.md`. La base real se cambió con las migraciones que ya estaban en `main`; no se modificó código.
+- Cambio realizado:
+  - Se aplicaron la 015 (moderación ampliada) y la 020 (foto de perfil del tutor) con `node --env-file=.env.production.local backend/db/migrate.mjs`.
+  - Las dos entradas anteriores las dejaron pendientes, pero sus ramas se fusionaron sin aplicarlas. Mientras tanto, la versión publicada usaba columnas que no existían: `usuarios.foto_url`, las columnas `oculto_en` y las nuevas columnas de `reportes`.
+  - Las restricciones de `reportes` que reemplaza la 015 tenían los nombres esperados, y el único reporte que había cumple la restricción nueva.
+- Motivo: la foto de perfil y la moderación fallaban en la versión real.
+- Verificación ejecutada:
+  - Antes, con una transacción de solo lectura, la base real tenía 14 migraciones (hasta la 014) y ninguna de las columnas nuevas. Después tiene 16 y todas las columnas nuevas. `reportes` tiene la restricción `reportes_un_objeto`, y una segunda ejecución respondió «La base ya está al día».
+  - En `https://www.petsuite.space`, `/healthz` responde `"base":"ok"`, y `GET /pymes`, `/ongs`, `/adopciones` y `/comunas` responden 200.
+  - No se revisó la interfaz con sesión.
+- Pendiente:
+  - La base de la demo sigue pausada en Supabase («tenant/user not found»), así que no recibió la 015 ni la 020. La demo de GitHub Pages no se ve afectada, porque usa el mock.
+  - Las migraciones clínicas 016 a 019 siguen en las ramas `efrax2/perfil-clinico-*`. Hay que aplicarlas en la base real antes de fusionar esas ramas.
