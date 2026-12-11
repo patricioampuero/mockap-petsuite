@@ -8,6 +8,7 @@ import type { Sql } from './db'
 
 // Una foto está en uso mientras alguna fila la muestre. `url` es una expresión SQL con la dirección de la foto.
 const enUso = (url: string) => `(exists (select 1 from publicaciones x where x.foto_url = ${url})
+  or exists (select 1 from usuarios x where x.foto_url = ${url})
   or exists (select 1 from mascotas x where x.foto_url = ${url}) or exists (select 1 from animales x where x.foto_url = ${url})
   or exists (select 1 from items_catalogo x where x.foto_url = ${url}) or exists (select 1 from pymes x where x.foto_portada = ${url})
   or exists (select 1 from ongs x where x.perfil_borrador->>'foto_portada' = ${url} or x.perfil_publicado->>'foto_portada' = ${url}))`

@@ -15,6 +15,7 @@ export type Consentimiento = { tipo: 'terminos' | 'privacidad' | 'comunicaciones
 export type Suspension = { tipo: 'temporal' | 'permanente'; dias: number | null; hasta: string | null; motivo: string; mensaje: string; aplicada_en: string }
 export type Usuario = {
   id: string; correo: string; clave: string; rol: ApiRole; nombre_visible: string; comuna_id: number | null; estado: 'activo' | 'suspendido' | 'eliminado'
+  foto_url?: string | null
   suspension?: Suspension | null; consentimientos?: Consentimiento[]; bloqueo_tratamiento?: boolean; creado_en: string
   // Sin confirmar, la cuenta no puede ingresar. Las cuentas de la demo nacen confirmadas.
   correo_verificado_en?: string | null
@@ -139,8 +140,8 @@ export type Db = {
 }
 
 // v10: chat con quien encuentra una mascota. Los datos anteriores se descartan.
-export const STORAGE_KEY = 'petsuite-mock-db-v10'
-try { for (const old of ['petsuite-mock-db-v1', 'petsuite-mock-db-v2', 'petsuite-mock-db-v3', 'petsuite-mock-db-v4', 'petsuite-mock-db-v5', 'petsuite-mock-db-v6', 'petsuite-mock-db-v7', 'petsuite-mock-db-v8', 'petsuite-mock-db-v9']) localStorage.removeItem(old) } catch { /* sin almacenamiento */ }
+export const STORAGE_KEY = 'petsuite-mock-db-v11'
+try { for (const old of ['petsuite-mock-db-v1', 'petsuite-mock-db-v2', 'petsuite-mock-db-v3', 'petsuite-mock-db-v4', 'petsuite-mock-db-v5', 'petsuite-mock-db-v6', 'petsuite-mock-db-v7', 'petsuite-mock-db-v8', 'petsuite-mock-db-v9', 'petsuite-mock-db-v10']) localStorage.removeItem(old) } catch { /* sin almacenamiento */ }
 export const CLAVE_DEMO = 'petsuite123'
 export { VERSION_PRIVACIDAD }
 

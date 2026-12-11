@@ -7,7 +7,7 @@ import type { Rol } from './permissions'
 
 export type ApiRole = Rol
 // permisos: módulos habilitados para la cuenta (ver src/permissions.ts); los menús se arman con ellos.
-export type Session = { token: string; id: string; rol: ApiRole; nombre: string; comunaId: number | null; permisos?: string[] }
+export type Session = { token: string; id: string; rol: ApiRole; nombre: string; comunaId: number | null; permisos?: string[]; fotoUrl?: string | null }
 
 const KEY = 'petsuite-session'
 

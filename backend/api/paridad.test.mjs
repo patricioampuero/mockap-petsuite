@@ -133,6 +133,42 @@ const idDe = (lista, campo, valor) => lista.find(x => x[campo] === valor).id
 const sinHoras = ({ por_franja, hora_peak, ...m }) => ({ ...m, por_franja: por_franja.length, hora_peak: hora_peak === null })
 
 // ---------- Guiones ----------
+test('foto de perfil: propiedad, muro anterior, comentarios y eliminación', async () => {
+  const pasos = await paridad(async (call, semilla) => {
+    await call.login('tutor', 'tutor@petsuite.cl')
+    await call.login('otro', 'tutor2@petsuite.cl')
+    await call.login('clinico', 'clinico@petsuite.cl')
+    const publicacion = semilla.publicaciones.find(p => p.autor_id === semilla.usuarios.find(u => u.correo === 'tutor@petsuite.cl').id)
+    const antes = await call('GET', '/auth/yo', undefined, 'tutor')
+    assert.equal(antes.data.foto_url, null)
+    const foto = (await call('POST', '/imagenes', { tipo: 'image/jpeg', datos: JPEG }, 'tutor')).data
+    const ajena = (await call('POST', '/imagenes', { tipo: 'image/png', datos: PNG }, 'otro')).data
+    await call('PUT', '/auth/yo/foto', { imagen_id: ajena.id }, 'tutor')
+    await call('PUT', '/auth/yo/foto', { imagen_id: foto.id }, 'clinico')
+    await call('PUT', '/auth/yo/foto', { imagen_id: foto.id })
+    await call('PUT', '/auth/yo/foto', { imagen_id: 3 }, 'tutor')
+    await call('PUT', '/auth/yo/foto', { imagen_id: foto.id }, 'tutor')
+    assert.equal((await call('GET', '/auth/yo', undefined, 'tutor')).data.foto_url, foto.url)
+    const vista = await call('GET', '/muro?comuna=1', undefined, 'otro')
+    assert.equal(vista.data.find(p => p.id === publicacion.id).autor_foto_url, foto.url)
+    await call('POST', `/muro/${publicacion.id}/comentarios`, { texto: 'Comentario del tutor' }, 'tutor')
+    const comentada = await call('GET', '/muro?comuna=1', undefined, 'otro')
+    assert.equal(comentada.data.find(p => p.id === publicacion.id).comentarios.at(-1).autor_foto_url, foto.url)
+    const otra = (await call('POST', '/imagenes', { tipo: 'image/jpeg', datos: JPEG_OTRA }, 'tutor')).data
+    await call('PUT', '/auth/yo/foto', { imagen_id: otra.id }, 'tutor')
+    assert.equal((await call('GET', '/imagenes/' + foto.id)).status, 404)
+    const cambiada = await call('GET', '/muro?comuna=1', undefined, 'otro')
+    assert.equal(cambiada.data.find(p => p.id === publicacion.id).comentarios.at(-1).autor_foto_url, otra.url)
+    await call('PUT', '/auth/yo/foto', { imagen_id: null }, 'tutor')
+    assert.equal((await call('GET', '/imagenes/' + otra.id)).status, 404)
+    assert.equal((await call('GET', '/auth/yo', undefined, 'tutor')).data.foto_url, null)
+    const final = await call('GET', '/muro?comuna=1', undefined, 'otro')
+    assert.equal(final.data.find(p => p.id === publicacion.id).autor_foto_url, null)
+    assert.equal(final.data.find(p => p.id === publicacion.id).comentarios.at(-1).autor_foto_url, null)
+  })
+  assert.ok(pasos > 20)
+})
+
 test('cuentas: login, registro, sesión y catálogos', async () => {
   const pasos = await paridad(async call => {
     await call('GET', '/comunas')

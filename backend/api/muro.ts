@@ -18,7 +18,7 @@ const urgente = (p: Publicacion) => (p.tipo === 'extravio' && !p.resuelto_en) ||
 
 // Publicaciones con sus datos de vista en una consulta; los comentarios visibles, en otra.
 async function vistas(sql: Sql, u: Usuario, filtro: string, params: unknown[]) {
-  const filas = await sql<Publicacion & Row>(`select ${PUBLICACION}, a.nombre_visible as autor, m.nombre as mascota, m.tutor_id as mascota_tutor_id,
+  const filas = await sql<Publicacion & Row>(`select ${PUBLICACION}, a.nombre_visible as autor, a.foto_url as autor_foto_url, m.nombre as mascota, m.tutor_id as mascota_tutor_id,
       an.id as an_id, an.nombre as an_nombre, an.estado as an_estado, o.nombre as an_ong, o.estado_verificacion as an_ong_estado,
       (select count(*)::int from reacciones r where r.publicacion_id = p.id) as n_reacciones,
       exists (select 1 from reacciones r where r.publicacion_id = p.id and r.usuario_id = $1) as reaccione,
@@ -27,10 +27,10 @@ async function vistas(sql: Sql, u: Usuario, filtro: string, params: unknown[]) {
       left join mascotas m on m.id = p.mascota_id
       left join animales an on an.id = p.animal_id left join ongs o on o.id = an.ong_id
     where ${filtro} order by p.creado_en desc limit 100`, [u.id, ...params])
-  const comentarios = await sql<{ id: string; publicacion_id: string; autor: string; autor_id: string; texto: string; editado_en: string | null }>(`select c.id, c.publicacion_id, u.nombre_visible as autor, c.autor_id, c.texto, c.editado_en
+  const comentarios = await sql<{ id: string; publicacion_id: string; autor: string; autor_foto_url: string | null; autor_id: string; texto: string; editado_en: string | null }>(`select c.id, c.publicacion_id, u.nombre_visible as autor, u.foto_url as autor_foto_url, c.autor_id, c.texto, c.editado_en
     from comentarios c join usuarios u on u.id = c.autor_id where c.publicacion_id = any($1::uuid[]) and c.estado = 'visible' order by c.creado_en`, [filas.map(f => f.id)])
   return filas.map(p => ({
-    id: p.id, tipo: p.tipo, texto: p.texto, creado_en: p.creado_en, editado: !!p.editado_en, autor: p.autor, es_mio: p.autor_id === u.id,
+    id: p.id, tipo: p.tipo, texto: p.texto, creado_en: p.creado_en, editado: !!p.editado_en, autor: p.autor, autor_foto_url: p.autor_foto_url ?? null, es_mio: p.autor_id === u.id,
     comuna_id: p.comuna_id, sector: p.sector, foto_url: p.foto_url, fecha_evento: p.fecha_evento, resuelto: !!p.resuelto_en, urgente: urgente(p),
     mascota: p.mascota_id ? p.mascota ?? null : null,
     // Solo el autor, y mientras la mascota siga siendo suya, recibe el id para armar el cartel con su medalla.
@@ -38,7 +38,7 @@ async function vistas(sql: Sql, u: Usuario, filtro: string, params: unknown[]) {
     // La adopción solo se enlaza mientras el animal siga publicado.
     animal: p.an_id && p.an_estado === 'disponible' && p.an_ong_estado === 'aprobada' ? { id: p.an_id, nombre: p.an_nombre, ong: p.an_ong } : null,
     reacciones: p.n_reacciones, reaccione: p.reaccione, guardado: p.guardado,
-    comentarios: comentarios.filter(c => c.publicacion_id === p.id).map(c => ({ id: c.id, autor: c.autor, texto: c.texto, es_mio: c.autor_id === u.id, editado: !!c.editado_en })),
+    comentarios: comentarios.filter(c => c.publicacion_id === p.id).map(c => ({ id: c.id, autor: c.autor, autor_foto_url: c.autor_foto_url, texto: c.texto, es_mio: c.autor_id === u.id, editado: !!c.editado_en })),
   }))
 }
 

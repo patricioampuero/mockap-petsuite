@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BadgePercent, Briefcase, Building2, ChartColumn, Check, ChevronDown, ClipboardCheck, Compass, CreditCard, FileCheck, FileUser, Heart, HeartHandshake, House, Landmark, Lock, LogOut, Mail, Megaphone, Menu, MessageCircle, MessagesSquare, Package, PanelLeftClose, PanelLeftOpen, PawPrint, Settings, ShieldCheck, Stethoscope, Store, UserPlus, Users, UsersRound, X } from 'lucide-react'
-import { LogoMark } from './shared/media'
-import { api, getSession, iniciales, modoDemo, setSession, type ApiRole, type Session } from './shared/api'
+import { LogoMark, Photo } from './shared/media'
+import { api, getSession, modoDemo, setSession, type ApiRole, type Session } from './shared/api'
 import { Login } from './modules/auth/Login'
 import { ResetPassword, VerifyEmail } from './modules/auth/AccountLinks'
 import { EmergencyView, TutorArea } from './modules/tutor/tutor'
@@ -162,9 +162,13 @@ function App() {
   // Los permisos se releen del servidor: el dueño de la Pyme pudo cambiarlos desde otra sesión.
   useEffect(() => {
     if (!user) return
-    api<{ correo: string; permisos: string[] }>('/auth/yo').then(me => {
-      if (JSON.stringify(me.permisos) !== JSON.stringify(user.permisos)) { const next = { ...user, permisos: me.permisos }; setSession(next); setUser(next) }
+    let activo = true
+    api<{ correo: string; permisos: string[]; foto_url: string | null }>('/auth/yo').then(me => {
+      if (activo && (JSON.stringify(me.permisos) !== JSON.stringify(user.permisos) || (user.fotoUrl ?? null) !== me.foto_url)) {
+        const next = { ...user, permisos: me.permisos, fotoUrl: me.foto_url }; setSession(next); setUser(next)
+      }
     }).catch(() => undefined)
+    return () => { activo = false }
   }, [user])
 
   // Mensajes sin leer en el menú, y #mensajes (enlace desde los perfiles) abre la bandeja del rol.
@@ -199,7 +203,7 @@ function App() {
   // Página de pago simulada (Mercado Pago sin token, solo cuentas de demostración): requiere la sesión de la Pyme.
   if (hash.startsWith('#pago-simulado/')) return <PagoSimulado pagoId={hash.slice(15)} />
   // El nombre y la comuna guardados en Configuración se reflejan de inmediato en la barra y el menú.
-  const perfilActualizado = (nombre: string, comunaId: number | null) => { const next = { ...user, nombre, comunaId }; setSession(next); setUser(next) }
+  const perfilActualizado = (nombre: string, comunaId: number | null, fotoUrl?: string | null) => { const next = { ...user, nombre, comunaId, fotoUrl: fotoUrl === undefined ? user.fotoUrl : fotoUrl }; setSession(next); setUser(next) }
   const menu = menuVisible(roleMenus[user.rol], user.permisos)
   const ir = (id: string) => { setActive(id); setMenuAbierto(false) }
   const cerrarMenu = () => { volverFoco.current = true; setMenuAbierto(false) }
@@ -212,14 +216,14 @@ function App() {
           <button type="button" className="sidebar-toggle" aria-label={contraido ? 'Expandir el menú' : 'Contraer el menú'} title={contraido ? 'Expandir el menú' : 'Contraer el menú'} onClick={() => setContraido(!contraido)}>{contraido ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}</button>
           <button type="button" className="sidebar-close" aria-label="Cerrar el menú" onClick={cerrarMenu}><X size={20} aria-hidden="true" /></button>
         </div>
-        <div className="profile-mini"><div className="avatar">{iniciales(user.nombre)}</div><div><strong>{user.nombre}</strong><small>{roleLabels[user.rol]}</small></div></div>
+        <div className="profile-mini"><Photo src={user.rol === 'tutor' ? user.fotoUrl : null} nombre={user.nombre} className="avatar" /><div><strong>{user.nombre}</strong><small>{roleLabels[user.rol]}</small></div></div>
         <SideNav entries={menu} active={active} onSelect={ir} insignias={vistaMensajes[user.rol] ? { [vistaMensajes[user.rol]!]: sinLeer } : {}} />
         <div className="sidebar-bottom"><button type="button" className="sidebar-logout" onClick={logout} title="Cerrar sesión"><LogOut size={18} aria-hidden="true" /><span>Cerrar sesión</span></button></div>
       </aside>
       {menuAbierto && <div className="sidebar-backdrop" onClick={cerrarMenu} />}
       <main className="main-content" inert={menuAbierto}>
-        <header className="topbar"><button ref={menuBoton} type="button" className="menu-toggle" aria-label={sinLeer ? `Abrir el menú, ${sinLeer} ${sinLeer === 1 ? 'mensaje' : 'mensajes'} sin leer` : 'Abrir el menú'} aria-controls="menu-lateral" aria-expanded={menuAbierto} onClick={() => setMenuAbierto(true)}><Menu size={22} aria-hidden="true" />{sinLeer > 0 && <b className="nav-badge is-dot" aria-hidden="true" />}</button><div className="mobile-brand brand"><span className="brand-mark"><LogoMark /></span><span>Pet<span>Suite</span></span></div><div className="topbar-context"><strong>{vistasDe(menu).find(([, id]) => id === active)?.[0] ?? 'Inicio'}</strong><span>{roleLabels[user.rol]}</span></div><div className="top-actions"><div className="topbar-user"><strong>{user.nombre}</strong><small>{roleLabels[user.rol]}</small></div><div className="avatar small" aria-label={user.nombre}>{iniciales(user.nombre)}</div></div></header>
-        {active !== 'settings' && user.rol === 'tutor' && <TutorArea active={active} setActive={setActive} name={user.nombre} />}
+        <header className="topbar"><button ref={menuBoton} type="button" className="menu-toggle" aria-label={sinLeer ? `Abrir el menú, ${sinLeer} ${sinLeer === 1 ? 'mensaje' : 'mensajes'} sin leer` : 'Abrir el menú'} aria-controls="menu-lateral" aria-expanded={menuAbierto} onClick={() => setMenuAbierto(true)}><Menu size={22} aria-hidden="true" />{sinLeer > 0 && <b className="nav-badge is-dot" aria-hidden="true" />}</button><div className="mobile-brand brand"><span className="brand-mark"><LogoMark /></span><span>Pet<span>Suite</span></span></div><div className="topbar-context"><strong>{vistasDe(menu).find(([, id]) => id === active)?.[0] ?? 'Inicio'}</strong><span>{roleLabels[user.rol]}</span></div><div className="top-actions"><div className="topbar-user"><strong>{user.nombre}</strong><small>{roleLabels[user.rol]}</small></div><Photo src={user.rol === 'tutor' ? user.fotoUrl : null} nombre={user.nombre} className="avatar small" /></div></header>
+        {active !== 'settings' && user.rol === 'tutor' && <TutorArea active={active} setActive={setActive} name={user.nombre} fotoUrl={user.fotoUrl} />}
         {active !== 'settings' && (user.rol === 'pyme' || user.rol === 'jefe_local') && <BusinessArea active={active} setActive={ir} />}
         {active !== 'settings' && user.rol === 'clinico' && <ClinicalArea active={active} />}
         {active !== 'settings' && (user.rol === 'admin' || user.rol === 'asesor') && <AdminArea active={active} rol={user.rol} />}
@@ -231,7 +235,7 @@ function App() {
 }
 
 
-function TabbedSettingsView({ theme, setTheme, mode, setMode, brightness, setBrightness, onLogout, onProfileUpdated }: { theme: ThemeName; setTheme: (theme: ThemeName) => void; mode: ColorMode; setMode: (mode: ColorMode) => void; brightness: number; setBrightness: (brightness: number) => void; onLogout: () => void; onProfileUpdated: (nombre: string, comunaId: number | null) => void }) {
+function TabbedSettingsView({ theme, setTheme, mode, setMode, brightness, setBrightness, onLogout, onProfileUpdated }: { theme: ThemeName; setTheme: (theme: ThemeName) => void; mode: ColorMode; setMode: (mode: ColorMode) => void; brightness: number; setBrightness: (brightness: number) => void; onLogout: () => void; onProfileUpdated: (nombre: string, comunaId: number | null, fotoUrl?: string | null) => void }) {
   const [section, setSection] = useState('profile')
   const [saved, setSaved] = useState(false)
   const [draftTheme, setDraftTheme] = useState(theme)

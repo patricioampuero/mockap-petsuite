@@ -6,6 +6,7 @@ import { CLAVE_ACTUAL_INCORRECTA, CORREO_SIN_CONFIRMAR, SEGUNDOS_ENTRE_ENVIOS, c
 import { auth, cerrarSesiones, cifrarClave, claveCorrecta, crearSesion, emitirToken, enviarCorreo, levantarVencidas, permisosDe, segundosDesdeEnvio, usarToken, USUARIO, usuarioPorId, type Usuario } from './auth'
 import { comunasDe, fail, now, on, parse, porTexto, uid, una } from './core'
 import type { Sql } from './db'
+import { fotoPropia, liberarImagen } from './imagenes'
 
 const sesionDe = async (sql: Sql, u: Usuario) => ({
   token: await crearSesion(sql, u.id),
@@ -113,7 +114,8 @@ on('POST', '/auth/restablecer', async req => {
 
 on('GET', '/auth/yo', async req => {
   const u = await auth(req)
-  return { id: u.id, rol: u.rol, nombre_visible: u.nombre_visible, correo: u.correo, comuna_id: u.comuna_id, permisos: await permisosDe(req.sql, u) }
+  const perfil = await una<{ foto_url: string | null }>(req.sql, 'select foto_url from usuarios where id = $1', [u.id])
+  return { id: u.id, rol: u.rol, nombre_visible: u.nombre_visible, correo: u.correo, comuna_id: u.comuna_id, foto_url: perfil?.foto_url ?? null, permisos: await permisosDe(req.sql, u) }
 })
 // Perfil: el nombre visible y la comuna. El correo no se cambia aquí: identifica la cuenta y está confirmado.
 on('PATCH', '/auth/yo', async req => {
@@ -122,7 +124,19 @@ on('PATCH', '/auth/yo', async req => {
   if (d.comuna_id !== undefined && !(await comunasDe(req.sql)).has(d.comuna_id)) return fail(400, 'Comuna no válida')
   const nuevo = { ...u, nombre_visible: d.nombre_visible ?? u.nombre_visible, comuna_id: d.comuna_id ?? u.comuna_id }
   await req.sql('update usuarios set nombre_visible = $2, comuna_id = $3 where id = $1', [u.id, nuevo.nombre_visible, nuevo.comuna_id])
-  return { id: u.id, rol: u.rol, nombre_visible: nuevo.nombre_visible, correo: u.correo, comuna_id: nuevo.comuna_id, permisos: await permisosDe(req.sql, u) }
+  const perfil = await una<{ foto_url: string | null }>(req.sql, 'select foto_url from usuarios where id = $1', [u.id])
+  return { id: u.id, rol: u.rol, nombre_visible: nuevo.nombre_visible, correo: u.correo, comuna_id: nuevo.comuna_id, foto_url: perfil?.foto_url ?? null, permisos: await permisosDe(req.sql, u) }
+})
+
+// Solo el tutor puede cambiar su avatar. La foto debe pertenecer a su cuenta.
+on('PUT', '/auth/yo/foto', async req => {
+  const u = await auth(req, 'tutor')
+  const d = parse(z.object({ imagen_id: z.string().max(60).nullable() }), req.body)
+  const url = d.imagen_id ? await fotoPropia(req.sql, d.imagen_id, u.id) : null
+  const anterior = await una<{ foto_url: string | null }>(req.sql, 'select foto_url from usuarios where id = $1 for update', [u.id])
+  await req.sql('update usuarios set foto_url = $2 where id = $1', [u.id, url])
+  if (anterior?.foto_url !== url) await liberarImagen(req.sql, anterior?.foto_url ?? null, u.id)
+  return { foto_url: url }
 })
 
 // Cambiar la contraseña con la actual. Cierra todas las sesiones, igual que restablecerla con un enlace.

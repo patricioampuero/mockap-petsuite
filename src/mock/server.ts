@@ -276,7 +276,7 @@ on('POST', '/auth/restablecer', req => {
   return { ok: true }
 })
 
-on('GET', '/auth/yo', req => { const u = auth(req); return { id: u.id, rol: u.rol, nombre_visible: u.nombre_visible, correo: u.correo, comuna_id: u.comuna_id, permisos: permisosDe(u) } })
+on('GET', '/auth/yo', req => { const u = auth(req); return { id: u.id, rol: u.rol, nombre_visible: u.nombre_visible, correo: u.correo, comuna_id: u.comuna_id, foto_url: u.foto_url ?? null, permisos: permisosDe(u) } })
 
 // Perfil: el nombre visible y la comuna. El correo no se cambia aquí: identifica la cuenta y está confirmado.
 on('PATCH', '/auth/yo', req => {
@@ -285,7 +285,7 @@ on('PATCH', '/auth/yo', req => {
   if (d.comuna_id !== undefined && !db.comunas.some(c => c.id === d.comuna_id)) return fail(400, 'Comuna no válida')
   if (d.nombre_visible !== undefined) u.nombre_visible = d.nombre_visible
   if (d.comuna_id !== undefined) u.comuna_id = d.comuna_id
-  return { id: u.id, rol: u.rol, nombre_visible: u.nombre_visible, correo: u.correo, comuna_id: u.comuna_id, permisos: permisosDe(u) }
+  return { id: u.id, rol: u.rol, nombre_visible: u.nombre_visible, correo: u.correo, comuna_id: u.comuna_id, foto_url: u.foto_url ?? null, permisos: permisosDe(u) }
 })
 
 // Cambiar la contraseña con la actual. Cierra todas las sesiones, igual que restablecerla con un enlace.
@@ -513,6 +513,7 @@ on('PATCH', '/mascotas/mensajes/:id', req => {
 const dataUrl = (i: { tipo: string; datos: string }) => `data:${i.tipo};base64,${i.datos}`
 // Una foto está en uso mientras alguna fila la muestre (igual que en backend/api/imagenes.ts).
 const fotosEnUso = () => new Set<string | null | undefined>([
+  ...db.usuarios.map(u => u.foto_url),
   ...db.publicaciones.map(p => p.foto_url), ...db.mascotas.map(m => m.foto_url), ...db.animales.map(a => a.foto_url), ...db.catalogo.map(i => i.foto_url),
   ...db.pymes.map(p => p.foto_portada), ...db.ongs.flatMap(o => [o.perfil_borrador?.foto_portada, o.perfil_publicado?.foto_portada]),
 ])
@@ -528,6 +529,16 @@ function liberarImagen(url: string | null, duenoId: string) {
   const i = db.imagenes.findIndex(x => x.dueno_id === duenoId && dataUrl(x) === url)
   if (i >= 0) db.imagenes.splice(i, 1)
 }
+
+on('PUT', '/auth/yo/foto', req => {
+  const u = auth(req, 'tutor')
+  const d = parse(z.object({ imagen_id: z.string().max(60).nullable() }), req.body)
+  const url = d.imagen_id ? fotoPropia(d.imagen_id, u.id) : null
+  const anterior = u.foto_url ?? null
+  u.foto_url = url
+  if (anterior !== url) liberarImagen(anterior, u.id)
+  return { foto_url: url }
+})
 
 on('POST', '/imagenes', req => {
   const u = auth(req)
@@ -1002,7 +1013,7 @@ function vistaPublicacion(p: Publicacion, u: Usuario) {
   const o = a && ongDe(a)
   const mascota = p.mascota_id ? db.mascotas.find(m => m.id === p.mascota_id) : undefined
   return {
-    id: p.id, tipo: p.tipo, texto: p.texto, creado_en: p.creado_en, editado: !!p.editado_en, autor: nombreUsuario(p.autor_id), es_mio: p.autor_id === u.id,
+    id: p.id, tipo: p.tipo, texto: p.texto, creado_en: p.creado_en, editado: !!p.editado_en, autor: nombreUsuario(p.autor_id), autor_foto_url: db.usuarios.find(x => x.id === p.autor_id)?.foto_url ?? null, es_mio: p.autor_id === u.id,
     comuna_id: p.comuna_id, sector: p.sector, foto_url: p.foto_url, fecha_evento: p.fecha_evento, resuelto: !!p.resuelto_en, urgente: urgente(p),
     mascota: mascota?.nombre ?? null,
     // Solo el autor, y mientras la mascota siga siendo suya, recibe el id para armar el cartel con su medalla.
@@ -1013,7 +1024,7 @@ function vistaPublicacion(p: Publicacion, u: Usuario) {
     reaccione: db.reacciones.some(r => r.publicacion_id === p.id && r.usuario_id === u.id),
     guardado: db.guardados.some(g => g.publicacion_id === p.id && g.usuario_id === u.id),
     comentarios: db.comentarios.filter(c => c.publicacion_id === p.id && c.estado === 'visible').sort((x, y) => x.creado_en.localeCompare(y.creado_en))
-      .map(c => ({ id: c.id, autor: nombreUsuario(c.autor_id), texto: c.texto, es_mio: c.autor_id === u.id, editado: !!c.editado_en })),
+      .map(c => ({ id: c.id, autor: nombreUsuario(c.autor_id), autor_foto_url: db.usuarios.find(x => x.id === c.autor_id)?.foto_url ?? null, texto: c.texto, es_mio: c.autor_id === u.id, editado: !!c.editado_en })),
   }
 }
 

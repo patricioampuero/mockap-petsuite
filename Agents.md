@@ -1483,3 +1483,43 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
   - `npm test`: 63 de 63. El guion nuevo de paridad compara el mock y la base PGlite en 63 pasos: reportes inválidos (tipo, id, motivo corto, propio, ficha pública, chat de hallazgo, sin sesión), duplicado, cola, historial vacío, quitar y mantener, lo que deja de verse, restaurar (permisos, ya restaurado, inexistente) y restaurar una publicación que su autor eliminó.
   - Chromium (Edge) sobre la build de Pages: un tutor reporta un animal y un negocio desde la interfaz; el administrador ve la cola, filtra por tipo, quita el animal, lo ve en el historial y lo restaura. A 1366 px en claro y a 390 px en claro y oscuro, sin errores de JavaScript ni desbordamiento horizontal.
   - No se probó en el navegador el botón «Reportar» de los mensajes de chat ni la marca «Quitado por moderación» de «Mis animales»; las rutas y los datos que usan sí están cubiertos por la prueba de paridad en el API y el mock.
+
+## 2026-12-11
+
+### Foto de perfil para tutores en la cuenta y el muro
+
+- Fecha: 2026-12-11.
+- Rama: `arman/fotos-de-perfil`.
+- Archivos agregados: `backend/db/migrations/020_foto_perfil_tutor.sql` (las migraciones 016 a 019 están en ramas clínicas pendientes de integrar).
+- Archivos modificados: `backend/api/cuentas.ts`, `backend/api/imagenes.ts`, `backend/api/muro.ts`, `backend/api/privacidad.ts`, `backend/api/paridad.test.mjs`, `backend/db/seed.mjs`, `src/App.tsx`, `src/mock/db.ts`, `src/mock/server.ts`, `src/mock/suite.ts`, `src/modules/auth/account-settings.tsx`, `src/modules/community/community.tsx`, `src/modules/tutor/tutor.tsx`, `src/shared/api.ts`, `src/styles/design-pro.css` y `AGENTS.md`.
+- Cambio realizado: la migración agrega `usuarios.foto_url` opcional y reutiliza la tabla `imagenes`; solo el tutor puede asignar o quitar una foto suya desde Configuración → Perfil con el recortador existente. La foto aparece en el Inicio, menú, barra superior, editor del muro y junto a publicaciones y comentarios, incluso los anteriores; las cuentas sin foto conservan sus iniciales. Al cambiarla o quitarla se libera la imagen anterior si nadie más la usa. La supresión limpia la referencia y la descarga de datos incluye la foto. El mock replica las rutas y reglas; su clave pasa a `petsuite-mock-db-v11`.
+- Motivo: identificar visualmente a cada tutor en su cuenta y en la comunidad, sin crear otra tabla de archivos ni alterar cuentas existentes.
+- Verificación ejecutada: `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` (64/64, incluido el guion de paridad de foto y muro) y `git diff --check`. No se revisó la interfaz en el navegador a 390/1366 px ni en claro/oscuro en esta sesión.
+- Pendiente antes de fusionar: aplicar la migración 020 en la base real; comprobar también el estado de la 015 y coordinar la integración de las migraciones clínicas 016 a 019. No hay archivo `.env.production.local` disponible en esta sesión, por lo que no se modificó la base real.
+
+### Confirmación antes de cambiar la foto de perfil
+
+- Fecha: 2026-12-11.
+- Rama: `arman/fotos-de-perfil`.
+- Archivos modificados: `src/modules/auth/account-settings.tsx`, `src/styles/design-pro.css` y `AGENTS.md`.
+- Cambio realizado: después del recorte, la foto del tutor queda en vista previa sin subir ni modificar la cuenta. «Confirmar foto» la sube y la asigna; «Cancelar» conserva la anterior. Quitarla también requiere «Confirmar eliminación». Un fallo al guardar permite reintentar sin volver a subir el mismo archivo.
+- Motivo: permitir revisar y confirmar el resultado antes de que se refleje en la cuenta y en el muro.
+- Verificación ejecutada: `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` (64/64) y `git diff --check`. No se revisó la interfaz en el navegador a 390/1366 px ni en claro/oscuro en esta sesión.
+
+### La foto de perfil usa «Guardar cambios»
+
+- Fecha: 2026-12-11.
+- Rama: `arman/fotos-de-perfil`.
+- Archivos modificados: `src/modules/auth/account-settings.tsx`, `src/styles/design-pro.css` y `AGENTS.md`.
+- Cambio realizado: agregar, cambiar y quitar la foto del tutor se confirma con el botón «Guardar cambios» del formulario de Perfil, igual que el nombre y la comuna. El recorte deja una vista previa sin subir la foto; cancelar la selección conserva la foto anterior. Se quitaron los botones independientes de confirmación y el texto explicativo a la derecha de la foto. Si falla el guardado después de subir la imagen, el reintento conserva su identificador.
+- Motivo: unificar la confirmación de los cambios del perfil en la acción principal indicada por el usuario.
+- Verificación ejecutada: `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` (64/64) y `git diff --check`. No se revisó en navegador a 390/1366 px ni en claro/oscuro en esta sesión.
+
+### Vista previa de la foto sin texto adicional
+
+- Fecha: 2026-12-11.
+- Rama: `arman/fotos-de-perfil`.
+- Archivos modificados: `src/modules/auth/account-settings.tsx`, `src/styles/design-pro.css` y `AGENTS.md`.
+- Cambio realizado: se quitaron los textos «Foto lista para guardar» y «La foto se quitará al guardar» de la vista previa de la foto del tutor. La selección se sigue confirmando con «Guardar cambios».
+- Motivo: evitar texto redundante junto a la foto, como pidió el usuario.
+- Verificación ejecutada: `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` y `git diff --check`. No se revisó en el navegador en esta sesión.

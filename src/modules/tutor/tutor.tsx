@@ -65,7 +65,7 @@ function usePets(view: string) {
 type Destino = { vista: 'directory'; dir: DirectorioInicial } | { vista: 'adoption'; animal: string } | { vista: 'community'; tipo: Tipo }
 type Ir = (vista: string, destino?: Destino) => void
 
-export function TutorArea({ active, setActive, name }: { active: string; setActive: (id: string) => void; name: string }) {
+export function TutorArea({ active, setActive, name, fotoUrl }: { active: string; setActive: (id: string) => void; name: string; fotoUrl?: string | null }) {
   const { pets, error, load } = usePets(active)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [showAdd, setShowAdd] = useState(false)
@@ -93,7 +93,7 @@ export function TutorArea({ active, setActive, name }: { active: string; setActi
   const openHealth = (pet: Mascota) => { setSelectedId(pet.id); setNextField({ id: pet.id, field: 'allergies' }); setActive('pets') }
 
   return <>
-    {active === 'home' && <Dashboard pets={pets} name={name} banner={<BannerStrip ubicacion="inicio" onPyme={openBusiness} />} onSelect={pick} onMissing={openMissing} onHealth={openHealth} onQr={setQrPet} onPets={() => setActive('pets')} onPyme={openBusiness} onAdd={() => setShowAdd(true)} ir={ir} />}
+    {active === 'home' && <Dashboard pets={pets} name={name} fotoUrl={fotoUrl} banner={<BannerStrip ubicacion="inicio" onPyme={openBusiness} />} onSelect={pick} onMissing={openMissing} onHealth={openHealth} onQr={setQrPet} onPets={() => setActive('pets')} onPyme={openBusiness} onAdd={() => setShowAdd(true)} ir={ir} />}
     {active === 'pets' && <PetsView pets={pets} selected={selected} onSelect={pet => setSelectedId(pet.id)} onMissing={openMissing} target={nextField} onTargetHandled={() => setNextField(null)} onAdd={() => setShowAdd(true)} onQr={setQrPet} onEdit={setEditing} onChanged={load} />}
     {showAdd && <PetFormModal onClose={() => setShowAdd(false)} onSaved={async id => { await load(); setSelectedId(id); setShowAdd(false); setActive('pets') }} />}
     {editing && <PetFormModal pet={editing} onClose={() => setEditing(null)} onSaved={async () => { await load(); setEditing(null) }} />}
@@ -122,7 +122,7 @@ function PetHero({ pet, onOpen }: { pet: Mascota; onOpen: () => void }) {
   </article>
 }
 
-function Dashboard({ pets, name, banner, onSelect, onMissing, onHealth, onQr, onPets, onPyme, onAdd, ir }: { pets: Mascota[]; name: string; banner?: React.ReactNode; onSelect: (pet: Mascota) => void; onMissing: (pet: Mascota) => void; onHealth: (pet: Mascota) => void; onQr: (pet: Mascota) => void; onPets: () => void; onPyme: (id: string) => void; onAdd: () => void; ir: Ir }) {
+function Dashboard({ pets, name, fotoUrl, banner, onSelect, onMissing, onHealth, onQr, onPets, onPyme, onAdd, ir }: { pets: Mascota[]; name: string; fotoUrl?: string | null; banner?: React.ReactNode; onSelect: (pet: Mascota) => void; onMissing: (pet: Mascota) => void; onHealth: (pet: Mascota) => void; onQr: (pet: Mascota) => void; onPets: () => void; onPyme: (id: string) => void; onAdd: () => void; ir: Ir }) {
   const home = useTutorHome()
   const { comuna } = home
   const sinQr = pets.filter(p => !p.token_activo).length
@@ -161,7 +161,7 @@ function Dashboard({ pets, name, banner, onSelect, onMissing, onHealth, onQr, on
   ]
 
   return <section className="page home-page tutor-home">
-    <ProfileCover eyebrow="TU ESPACIO PETSUITE" title={`Hola, ${name.split(' ')[0]}`} subtitle="Todo lo importante para tus mascotas, en un solo lugar." avatar={iniciales(name)}
+    <ProfileCover eyebrow="TU ESPACIO PETSUITE" title={`Hola, ${name.split(' ')[0]}`} subtitle="Todo lo importante para tus mascotas, en un solo lugar." avatar={fotoUrl ? <Photo src={fotoUrl} nombre={name} className="profile-cover-photo" /> : iniciales(name)}
       actions={<><button className="primary" onClick={onAdd}><CirclePlus size={17} /> Agregar mascota</button><button className="secondary" onClick={() => ir('directory')}><Compass size={17} /> Explorar servicios</button></>}
       stats={[{ label: 'Mascotas', value: pets.length }, { label: 'Medallas QR activas', value: pets.length - sinQr }, { label: 'Vacunas próximas', value: vaccines.length }]} />
     <QuickRoutes rutas={rutas} />

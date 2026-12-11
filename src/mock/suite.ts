@@ -546,7 +546,7 @@ export function registerSuiteRoutes(ctx: Ctx) {
     const { clave: _clave, ...cuenta } = u
     const mascotas = db.mascotas.filter(m => m.tutor_id === u.id)
     return {
-      generado_en: now(), responsable: 'PetSuite', version_aviso: VERSION_PRIVACIDAD, cuenta,
+      generado_en: now(), responsable: 'PetSuite', version_aviso: VERSION_PRIVACIDAD, cuenta: { ...cuenta, foto_url: cuenta.foto_url ?? null },
       mascotas: mascotas.map(m => ({ ...m, medallas: db.medallas.filter(md => md.mascota_id === m.id).map(md => ({ estado: md.estado, emitida_en: md.emitida_en })) })),
       accesos_otorgados: db.accesos.filter(a => a.otorgado_por === u.id).map(a => ({ clinica: db.pymes.find(p => p.id === a.pyme_id)?.nombre_comercial, permiso: a.permiso, vigente_hasta: a.vigente_hasta, revocado_en: a.revocado_en })),
       publicaciones: db.publicaciones.filter(p => p.autor_id === u.id).map(p => ({ tipo: p.tipo, texto: p.texto, creado_en: p.creado_en, estado: p.estado })),
@@ -607,7 +607,7 @@ export function registerSuiteRoutes(ctx: Ctx) {
     // Sus conversaciones con negocios y ONG se borran con sus mensajes.
     borrarConversacionesDe(u.id)
     for (const [token, id] of Object.entries(db.sesiones)) if (id === u.id) delete db.sesiones[token]
-    Object.assign(u, { nombre_visible: 'Usuario eliminado', correo: `eliminado-${u.id.slice(0, 8)}@petsuite.invalid`, clave: uid(), estado: 'eliminado', consentimientos: [], suspension: null })
+    Object.assign(u, { nombre_visible: 'Usuario eliminado', correo: `eliminado-${u.id.slice(0, 8)}@petsuite.invalid`, clave: uid(), foto_url: null, estado: 'eliminado', consentimientos: [], suspension: null })
   }
   on('PATCH', '/admin/privacidad/:id', req => {
     auth(req, 'admin')
