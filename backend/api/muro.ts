@@ -4,9 +4,10 @@ import { auth, type Usuario } from './auth'
 import { dayOffset, fail, fecha, hace, idDe, now, on, parse, sinEnlaces, uid, una, type Req } from './core'
 import type { Row, Sql } from './db'
 import { fotoPropia } from './imagenes'
+import { TIPOS_MURO, validarContenidoMuro, type TipoMuro } from '../../src/shared/muro'
 
 type Publicacion = {
-  id: string; autor_id: string; comuna_id: number; mascota_id: string | null; animal_id: string | null; tipo: 'extravio' | 'encuentro' | 'recomendacion' | 'alerta' | 'evento' | 'adopcion'; texto: string
+  id: string; autor_id: string; comuna_id: number; mascota_id: string | null; animal_id: string | null; tipo: TipoMuro; texto: string
   sector: string | null; foto_url: string | null; fecha_evento: string | null; resuelto_en: string | null; editado_en: string | null; estado: 'publicada' | 'oculta' | 'eliminada'; creado_en: string
 }
 const PUBLICACION = 'p.id, p.autor_id, p.comuna_id, p.mascota_id, p.animal_id, p.tipo, p.texto, p.sector, p.foto_url, p.fecha_evento, p.resuelto_en, p.editado_en, p.estado, p.creado_en'
@@ -53,8 +54,8 @@ on('GET', '/muro', async req => {
 })
 
 const publicacionSchema = z.object({
-  tipo: z.enum(['extravio', 'encuentro', 'recomendacion', 'alerta', 'evento', 'adopcion']),
-  texto: textoMuro(15),
+  tipo: z.enum(TIPOS_MURO),
+  texto: textoMuro(0).default(''),
   mascota_id: z.string().optional(),
   animal_id: z.string().optional(),
   sector: z.string().trim().max(80, 'El sector admite hasta 80 caracteres').refine(sinEnlaces, 'No se permiten enlaces externos').optional(),
@@ -85,6 +86,8 @@ on('POST', '/muro', async req => {
     const foto = d.imagen_id ? await fotoPropia(req.sql, d.imagen_id, u.id) : null
     Object.assign(p, { comuna_id: u.comuna_id, mascota_id: d.tipo === 'extravio' ? m?.id ?? null : null, foto_url: foto ?? (d.tipo === 'extravio' ? m?.foto_url ?? null : null), fecha_evento: d.tipo === 'evento' ? d.fecha_evento! : null })
   }
+  const contenidoError = validarContenidoMuro(d.tipo, d.texto, !!p.foto_url)
+  if (contenidoError) return fail(400, contenidoError)
   await req.sql(`insert into publicaciones (id, autor_id, comuna_id, mascota_id, animal_id, tipo, texto, sector, foto_url, fecha_evento, estado, creado_en)
     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`, [p.id, p.autor_id, p.comuna_id, p.mascota_id, p.animal_id, p.tipo, p.texto, p.sector, p.foto_url, p.fecha_evento, p.estado, p.creado_en])
   return { id: p.id, tipo: p.tipo, texto: p.texto, creado_en: p.creado_en }
@@ -100,9 +103,11 @@ async function publicacionPropia(req: Req): Promise<Publicacion> {
 
 on('PATCH', '/muro/:id', async req => {
   const p = await publicacionPropia(req)
-  const d = parse(publicacionSchema.pick({ texto: true, sector: true, fecha_evento: true }), req.body)
+  const d = parse(publicacionSchema.pick({ texto: true, sector: true, fecha_evento: true }).extend({ texto: textoMuro(0) }), req.body)
   if (p.estado === 'oculta') return fail(422, 'La publicación fue ocultada por moderación y no se puede editar')
   if (p.tipo === 'evento' && d.fecha_evento && d.fecha_evento < dayOffset(0)) return fail(400, 'La fecha del evento ya pasó')
+  const contenidoError = validarContenidoMuro(p.tipo, d.texto, !!p.foto_url)
+  if (contenidoError) return fail(400, contenidoError)
   await req.sql('update publicaciones set texto = $2, sector = $3, fecha_evento = $4, editado_en = $5 where id = $1',
     [p.id, d.texto, d.sector || null, p.tipo === 'evento' ? d.fecha_evento ?? p.fecha_evento : null, now()])
   return { ok: true }

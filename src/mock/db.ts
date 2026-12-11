@@ -6,6 +6,7 @@ import { VERSION_PRIVACIDAD } from '../shared/legal'
 import type { TipoToken } from '../shared/cuentas'
 import type { ArchivoDocumento } from '../shared/documentos'
 import type { TipoReporte } from '../shared/moderacion'
+import type { TipoMuro } from '../shared/muro'
 
 export type Rubro = 'veterinaria' | 'tienda' | 'peluqueria' | 'otro'
 export type Verificacion = 'pendiente' | 'aprobada' | 'rechazada' | 'suspendida'
@@ -40,7 +41,7 @@ export type Suscripcion = { id: string; pyme_id: string; plan_id: number; inicio
 export type Pago = { id: string; suscripcion_id: string; monto_clp: number; canal: 'transferencia' | 'orcob' | 'mercadopago'; referencia: string | null; codigo_orcob?: string | null; estado: 'pendiente' | 'confirmado' | 'rechazado'; pagado_en: string }
 // Caso derivado a cobranza externa (Orcob). Se guarda exactamente lo que se envió, para rendir cuentas (Ley 21.719).
 export type CasoCobranza = { id: string; pyme_id: string; id_caso: string; monto_clp: number; dias_mora: number; datos_enviados: Record<string, string | number>; estado: 'en_gestion' | 'pagado' | 'cerrado'; derivado_por: string; derivado_en: string; cerrado_en: string | null }
-export type TipoPublicacion = 'extravio' | 'encuentro' | 'recomendacion' | 'alerta' | 'evento' | 'adopcion'
+export type TipoPublicacion = TipoMuro
 export type Publicacion = {
   id: string; autor_id: string; comuna_id: number; mascota_id: string | null; animal_id: string | null; tipo: TipoPublicacion; texto: string
   sector: string | null; foto_url: string | null; fecha_evento: string | null; resuelto_en: string | null; editado_en: string | null

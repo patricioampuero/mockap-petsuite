@@ -78,7 +78,7 @@ Estas reglas resumen errores que ya ocurrieron. Léelas antes de cada tarea.
 PetSuite dejó de ser solo una demostración. La demo, con el mock y la clave `petsuite123`, sigue en GitHub Pages; la versión real usa otra base.
 
 - La base real no tiene cuentas demo: nunca ejecutes `npm run db:seed` en ella. La única excepción son las cuentas temporales `@demo.petsuite.space` de `backend/db/demo-presentacion.mjs`, para presentar el proyecto; se quitan con `--quitar --aplicar` apenas termina la presentación. El administrador y los asesores se crean con `backend/db/crear-admin.mjs` (`npm run db:crear-admin` y `npm run db:crear-asesor`).
-- `.env` apunta a la base de la demo y `npm run db:*` lo lee. La base real está en `.env.production.local`, que Git ignora, y sus comandos se ejecutan con `node --env-file=.env.production.local backend/db/<script>.mjs`.
+- `.env` contiene la conexión configurada para este equipo y `npm run db:*` la lee; verifica a qué base apunta antes de migrar o ejecutar otros comandos. En este equipo el usuario indicó que corresponde a la base real. Si se usa `.env.production.local`, sus comandos se ejecutan con `node --env-file=.env.production.local backend/db/<script>.mjs`. Ambos archivos están ignorados por Git.
 - La versión real se publica en Vercel: frontend y API en un mismo proyecto, con `npm run build:vercel`. Las variables de la base van solo en el entorno Production, para que las vistas previas de los PR no la toquen. La atención HTTP está en `backend/http.mjs`, compartida por el servidor local y la función.
 - Ninguna clave viaja por correo. Las cuentas que crea una Pyme o un asesor reciben una invitación para crear la suya.
 - Los enlaces de confirmación, recuperación e invitación sirven una sola vez, vencen y se guardan como SHA-256. Al enviarlos con `enviarCorreo`, pasa el enlace como `privado`: con Resend configurado, la bandeja guarda el correo sin él.
@@ -1541,3 +1541,14 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
 - Pendiente:
   - La base de la demo sigue pausada en Supabase («tenant/user not found»), así que no recibió la 015 ni la 020. La demo de GitHub Pages no se ve afectada, porque usa el mock.
   - Las migraciones clínicas 016 a 019 siguen en las ramas `efrax2/perfil-clinico-*`. Hay que aplicarlas en la base real antes de fusionar esas ramas.
+
+### Seis categorías libres para el muro comunal
+
+- Fecha: 2026-12-11.
+- Rama: `arman/nuevas-categorias`.
+- Archivos agregados: `src/shared/muro.ts` y `backend/db/migrations/021_categorias_muro.sql`.
+- Archivos modificados: `src/modules/community/community.tsx`, `src/mock/db.ts`, `src/mock/server.ts`, `backend/api/muro.ts`, `backend/api/paridad.test.mjs`, `backend/README.md` y `AGENTS.md`.
+- Cambio realizado: el muro incorpora Pregunta a la comunidad, Donación o ayuda, Hogar temporal, Jornada solidaria, Momentos con mi mascota y Publicación general. Se pueden crear con solo foto, solo texto o ambos, pero no vacías; las categorías existentes mantienen su mínimo de texto y reglas particulares. El compositor, los filtros y las tarjetas muestran los nuevos tipos y omiten el espacio de texto en las publicaciones solo con foto. El mock y el API comparten los tipos y la validación; la migración amplía la restricción de `publicaciones.tipo` y exige contenido a los tipos nuevos sin añadir columnas. La corrección de la regla de `.env` recoge lo indicado por el usuario, sin asumir el destino cuando no se puede conectar.
+- Motivo: permitir publicaciones comunitarias libres, incluidas fotos sin descripción, sin perder la integridad ni la paridad de las rutas existentes.
+- Verificación ejecutada: `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` (64/64) y `git diff --check`; el guion de paridad comprueba creación, lectura, edición y rechazos para las seis categorías. No se revisó la interfaz en navegador a 390/1366 px ni en claro/oscuro.
+- Pendiente antes de fusionar: aplicar la migración 021 en la base real. Las dos conexiones definidas en `.env` respondieron `XX000` («tenant/user not found») durante la comprobación de solo lectura; no se pudo identificar la base ni aplicar la migración. Las migraciones clínicas 016–019 siguen en ramas separadas. El usuario revisará y hará el commit.
