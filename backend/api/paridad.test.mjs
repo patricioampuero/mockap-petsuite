@@ -649,6 +649,23 @@ test('muro comunal y moderación: publicaciones, comentarios, reacciones, report
     await call('POST', '/muro', { tipo: 'encuentro', texto: 'Encontré un perro con collar rojo en la costanera', imagen_id: fotoMuro.id, sector: 'Costanera' }, 'tutor')
     await call('GET', '/muro', undefined, 'tutor2', { comparar: lista => lista.filter(p => p.tipo === 'encuentro') })
 
+    // Las seis categorías libres admiten texto, foto sola o foto con descripción; nunca un post vacío.
+    for (const tipo of ['pregunta', 'donacion', 'hogar_temporal', 'jornada_solidaria', 'momentos', 'general']) {
+      await call('POST', '/muro', { tipo, texto: '   ' }, 'tutor')
+      await call('POST', '/muro', { tipo, texto: '', imagen_id: fotoAjena.id }, 'tutor')
+      const { data: libre } = await call('POST', '/muro', { tipo, texto: '', imagen_id: fotoMuro.id }, 'tutor')
+      assert.equal(libre.texto, '')
+      await call('GET', '/muro?comuna=1', undefined, 'tutor2', { comparar: lista => lista.filter(p => p.id === libre.id) })
+      await call('PATCH', `/muro/${libre.id}`, { texto: 'Foto de mi comuna' }, 'tutor')
+      await call('PATCH', `/muro/${libre.id}`, { texto: '   ' }, 'tutor')
+      await call('POST', '/muro', { tipo, texto: 'Una noticia de mi comuna' }, 'tutor')
+      await call('POST', '/muro', { tipo, texto: 'Una foto de mi comuna', imagen_id: fotoMuro.id }, 'tutor')
+    }
+    await call('POST', '/muro', { tipo: 'recomendacion', texto: '', imagen_id: fotoMuro.id }, 'tutor')
+    const { data: soloFoto } = await call('POST', '/muro', { tipo: 'general', imagen_id: fotoMuro.id }, 'tutor')
+    assert.equal(soloFoto.texto, '')
+    await call('POST', '/muro', { tipo: 'general', texto: 'Visita https://ejemplo.cl' }, 'tutor')
+
     await call('POST', `/muro/${extravio.id}/reacciones`, undefined, 'tutor2')
     await call('POST', `/muro/${extravio.id}/guardar`, undefined, 'tutor2')
     // Solo el autor recibe el id de la mascota del extravío (para su cartel); quien lo guardó, no.
