@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import L from 'leaflet'
 import { Camera, Check, MapPin } from 'lucide-react'
 import { subirFoto } from '../../shared/fotos'
@@ -48,7 +48,7 @@ function LocationPicker({ lat, lng, onChange }: { lat: string; lng: string; onCh
 }
 
 // También lo usa la clínica veterinaria para su perfil del directorio.
-export function BusinessProfile({ pyme, onSaved }: { pyme: MiPyme; onSaved?: () => Promise<void> }) {
+export function BusinessProfile({ pyme, onSaved, aviso }: { pyme: MiPyme; onSaved?: () => Promise<void>; aviso?: ReactNode }) {
   const [profile, setProfile] = useState<EditableProfile | null>(null)
   const [comunas, setComunas] = useState<Comuna[]>([])
   const [form, setForm] = useState<Draft | null>(null)
@@ -113,6 +113,7 @@ export function BusinessProfile({ pyme, onSaved }: { pyme: MiPyme; onSaved?: () 
   }
 
   return <section className="page business-profile-page"><div className="page-title"><div><p className="eyebrow">TU VITRINA PET-CARE</p><h1>{pyme.rubro === 'veterinaria' ? 'Perfil de la clínica' : 'Perfil del negocio'}</h1><p className="muted">Mantén actualizada la información que aparece en el directorio.</p></div></div>
+    {aviso}
     {loading ? <LoadingState label="Cargando perfil del negocio" rows={2} /> : !form || !profile ? <ErrorState message={error || 'No se pudo cargar el perfil.'} onRetry={() => { setError(''); setLoading(true); setAttempt(value => value + 1) }} /> : <form className="business-profile-layout" onSubmit={submit} noValidate>
       <div className="business-profile-main">
         <section className="settings-card"><div className="settings-card-heading"><div><p className="eyebrow">DATOS DEL NEGOCIO</p><h2>Información pública</h2></div></div><div className="settings-form-grid"><label>Nombre comercial<input {...fieldProps('nombre_comercial')} maxLength={100} value={form.nombre_comercial} onChange={e => set('nombre_comercial', e.target.value)} /></label><label>Comuna<select {...fieldProps('comuna_id')} value={form.comuna_id} onChange={e => set('comuna_id', Number(e.target.value))}>{comunas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label><label>Dirección<input {...fieldProps('direccion')} maxLength={200} value={form.direccion} onChange={e => set('direccion', e.target.value)} placeholder="Calle y número" /></label><label>Teléfono<input {...fieldProps('telefono')} maxLength={20} value={form.telefono} onChange={e => set('telefono', e.target.value)} placeholder="Ej.: +56 64 234 5678" /></label><label>WhatsApp<input {...fieldProps('whatsapp')} maxLength={20} value={form.whatsapp} onChange={e => set('whatsapp', e.target.value)} placeholder="Ej.: 56912345678" /></label></div><label className="business-profile-description">Descripción<textarea {...fieldProps('descripcion')} maxLength={1000} rows={4} value={form.descripcion} onChange={e => set('descripcion', e.target.value)} placeholder="Cuéntale a la comunidad qué ofrece tu negocio" /></label><label className="business-profile-description">Servicios destacados (separados por comas, máximo 12)<input {...fieldProps('servicios')} value={form.servicios} onChange={e => set('servicios', e.target.value)} placeholder={pyme.rubro === 'veterinaria' ? 'Consulta general, Vacunación, Urgencias' : 'Despacho a domicilio, Asesoría'} /></label></section>
