@@ -1,0 +1,59 @@
+# ==========================================================================================================
+# Revisa cada Pull Request y cada cambio en main: tipos, pruebas con cobertura y vulnerabilidades de dependencias.
+# Un PR con este workflow en rojo no debe fusionarse. Si falla en main, Discord lo avisa (discord-notifications.yml).
+# Qué cubre cada paso y cómo leer un fallo: docs/calidad/README.md.
+# ==========================================================================================================
+name: Calidad
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: calidad-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Tipos y pruebas con cobertura
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Tipos (frontend y API)
+        run: npx tsc -b
+      - name: Pruebas con cobertura
+        run: npm run test:cobertura
+      - name: Guardar el reporte de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura
+          path: coverage/lcov.info
+          retention-days: 14
+          if-no-files-found: ignore
+
+  dependencias:
+    name: Vulnerabilidades de dependencias
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Solo dependencias de producción (lo que llega al navegador o a la función de Vercel) y desde severidad alta.
+      # Las de desarrollo y las moderadas las propone Dependabot (.github/dependabot.yml) sin bloquear el PR.
+      - name: npm audit
+        run: npm audit --omit=dev --audit-level=high
