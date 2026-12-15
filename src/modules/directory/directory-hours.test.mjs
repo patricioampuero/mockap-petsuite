@@ -43,3 +43,19 @@ test('unreported hours and invalid or missing coordinates are handled explicitly
   assert.equal(directionsUrl('-40.5735', '-73.1335', 'Zenteno 1615, Osorno'), 'https://www.google.com/maps/dir/?api=1&destination=-40.5735,-73.1335')
   assert.equal(directionsUrl(null, null, '  '), null)
 })
+
+test('turnos de agenda: bloques de 30 minutos en hora de Chile, con anticipación y sin los ocupados', async () => {
+  const { turnosDisponibles, enChile, chileAUtc } = await import('./directory-hours.ts')
+  const horario = { 'lun-vie': '09:00-11:00', sab: '10:00-11:00' }
+  // Viernes 23 de octubre de 2026, 09:10 en Chile (UTC-3 en horario de verano).
+  const ahora = new Date('2026-10-23T12:10:00Z')
+  const turnos = turnosDisponibles(horario, ahora, { dias: 2, anticipacionMin: 60 })
+  assert.deepEqual(turnos.map(t => `${enChile(t).fecha} ${enChile(t).hora}`), ['2026-10-23 10:30', '2026-10-24 10:00', '2026-10-24 10:30'])
+  assert.equal(turnos[0], '2026-10-23T13:30:00.000Z')
+  const libres = turnosDisponibles(horario, ahora, { dias: 2, ocupados: new Set(['2026-10-24T13:00:00.000Z']) })
+  assert.deepEqual(libres.map(t => enChile(t).hora), ['10:30', '10:30'])
+  // En invierno Chile está en UTC-4.
+  assert.equal(new Date(chileAUtc(2026, 7, 10, 9 * 60)).toISOString(), '2026-07-10T13:00:00.000Z')
+  assert.equal(enChile('2026-07-10T13:00:00.000Z').diaSemana, 'viernes')
+  assert.deepEqual(turnosDisponibles({}, ahora), [])
+})

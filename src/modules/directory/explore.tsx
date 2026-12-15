@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
-import { Clock3, List, Map as MapIcon, Scissors, Search, ShieldCheck, ShoppingBag, Stethoscope, Syringe, Tag } from 'lucide-react'
+import { Clock3, House, List, Map as MapIcon, PawPrint, Scissors, Search, ShieldCheck, ShoppingBag, Siren, Stethoscope, Syringe, Tag } from 'lucide-react'
+import { ESPECIES } from '../../shared/atencion'
 import { api, errorText, type Comuna, type PymeResumen } from '../../shared/api'
 import { Photo, fotoNegocio } from '../../shared/media'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/feedback'
@@ -100,7 +101,10 @@ function ExploreCard({ p, n, now, q = '', patrocinado = false, onHover }: { p: P
       {!!p.servicios?.length && <span className="explore-card-services">{p.servicios.slice(0, 3).join(' · ')}</span>}
       {motivo && <span className="explore-match">Coincide con «{motivo}»</span>}
       <span className={`explore-card-status${status.open ? ' is-open' : status.known ? ' is-closed' : ''}`}><Clock3 size={14} aria-hidden="true" /> {status.text}</span>
-      {(!!p.ofertas || !!p.cupones?.length) && <span className="explore-card-tags">{!!p.ofertas && <span className="chip chip-warn"><Tag size={12} aria-hidden="true" /> {p.ofertas === 1 ? '1 oferta' : `${p.ofertas} ofertas`}</span>}{!!p.cupones?.length && <span className="chip chip-info">Cupón ONG</span>}</span>}
+      {(!!p.ofertas || !!p.cupones?.length || p.urgencias_24h || p.a_domicilio) && <span className="explore-card-tags">
+        {p.urgencias_24h && <span className="chip chip-danger"><Siren size={12} aria-hidden="true" /> Urgencias 24 h</span>}
+        {p.a_domicilio && <span className="chip chip-info"><House size={12} aria-hidden="true" /> A domicilio</span>}
+        {!!p.ofertas && <span className="chip chip-warn"><Tag size={12} aria-hidden="true" /> {p.ofertas === 1 ? '1 oferta' : `${p.ofertas} ofertas`}</span>}{!!p.cupones?.length && <span className="chip chip-info">Cupón ONG</span>}</span>}
     </div>
   </a>
 }
@@ -110,7 +114,7 @@ export function CategoryBar({ activa, onToggle }: { activa: (c: Categoria) => bo
   return <div className="explore-categories" role="group" aria-label="Categorías">{CATEGORIAS.map(c => { const Icon = categoriaIcono[c.id] ?? Search; const on = activa(c); return <button key={c.id} type="button" className={on ? 'explore-category active' : 'explore-category'} aria-pressed={on} onClick={() => onToggle(c)}><Icon size={22} strokeWidth={1.7} aria-hidden="true" /><span>{c.label}</span></button> })}</div>
 }
 
-const sinFiltros: Filtros = { q: '', comuna: '', rubro: '', ofertas: false }
+const sinFiltros: Filtros = { q: '', comuna: '', rubro: '', ofertas: false, urgencias: false, domicilio: false, especie: '' }
 
 /** #explorar?q=&comuna=&rubro=&ofertas=1 — búsqueda pública con lista y mapa, sin cuenta. */
 export function ExplorePage({ hash }: { hash: string }) {
@@ -157,7 +161,12 @@ export function ExplorePage({ hash }: { hash: string }) {
       </form>
       <div className="explore-filters">
         <CategoryBar activa={activa} onToggle={alternar} />
-        <button type="button" className={abierto ? 'explore-toggle active' : 'explore-toggle'} aria-pressed={abierto} onClick={() => setAbierto(!abierto)}><Clock3 size={16} aria-hidden="true" /> Abierto ahora</button>
+        <div className="explore-toggles">
+          <button type="button" className={abierto ? 'explore-toggle active' : 'explore-toggle'} aria-pressed={abierto} onClick={() => setAbierto(!abierto)}><Clock3 size={16} aria-hidden="true" /> Abierto ahora</button>
+          <button type="button" className={f.urgencias ? 'explore-toggle active' : 'explore-toggle'} aria-pressed={!!f.urgencias} onClick={() => setF(prev => ({ ...prev, urgencias: !prev.urgencias }))}><Siren size={16} aria-hidden="true" /> Urgencias 24 h</button>
+          <button type="button" className={f.domicilio ? 'explore-toggle active' : 'explore-toggle'} aria-pressed={!!f.domicilio} onClick={() => setF(prev => ({ ...prev, domicilio: !prev.domicilio }))}><House size={16} aria-hidden="true" /> A domicilio</button>
+          <label className="explore-toggle explore-species"><PawPrint size={16} aria-hidden="true" /><span className="sr-only">Especie</span><select value={f.especie ?? ''} onChange={e => setF(prev => ({ ...prev, especie: e.target.value }))}><option value="">Todas las especies</option>{ESPECIES.map(e => <option key={e.id} value={e.id}>{e.label}</option>)}</select></label>
+        </div>
       </div>
       {error && !pymes ? <ErrorState message={error} onRetry={load} /> : <div className="explore-layout" data-view={vista}>
         <section className="explore-results" aria-label="Resultados">

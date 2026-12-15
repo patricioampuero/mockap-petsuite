@@ -9,6 +9,7 @@ import { ROLES_EQUIPO, type ModuloPyme, type Rol } from '../shared/permissions'
 import { derivarCobranza } from './orcob'
 import { borrarConversacionesDe, mensajesDelTutor } from './chat'
 import { fotoSubidaSchema } from '../shared/validators'
+import { perfilPublicoMiembroSchema } from '../shared/atencion'
 import { ENLACE_INVALIDO, VIGENCIA_HORAS, correoCuentaCreada, correoEquipo, enlaceCuenta, type TipoToken } from '../shared/cuentas'
 
 type Req = { params: Record<string, string>; query: URLSearchParams; body: unknown; session: Session | null }
@@ -165,7 +166,7 @@ export function registerSuiteRoutes(ctx: Ctx) {
   // ---------- Equipo y permisos por módulo ----------
   const vistaMiembro = (m: Miembro) => {
     const u = db.usuarios.find(x => x.id === m.usuario_id)
-    return { id: m.id, rol: m.rol, permisos: m.permisos, sucursal_id: m.sucursal_id, sucursal: m.sucursal_id ? db.sucursales.find(s => s.id === m.sucursal_id)?.nombre ?? 'Sucursal' : 'Casa matriz', nombre: u?.nombre_visible ?? 'Usuario', correo: u?.correo ?? '', estado: u?.estado ?? 'activo', creado_en: m.creado_en }
+    return { id: m.id, rol: m.rol, permisos: m.permisos, sucursal_id: m.sucursal_id, sucursal: m.sucursal_id ? db.sucursales.find(s => s.id === m.sucursal_id)?.nombre ?? 'Sucursal' : 'Casa matriz', nombre: u?.nombre_visible ?? 'Usuario', correo: u?.correo ?? '', estado: u?.estado ?? 'activo', creado_en: m.creado_en, perfil_publico: m.perfil_publico ?? false, cargo: m.cargo ?? null, especialidad: m.especialidad ?? null }
   }
   const permisosValidos = (p: Pyme, rol: keyof typeof ROLES_EQUIPO, permisos: string[] | undefined, sucursal_id: string | null) => {
     if (rol === 'clinico' && p.rubro !== 'veterinaria') fail(422, 'El personal clínico solo se agrega en veterinarias')
@@ -193,7 +194,7 @@ export function registerSuiteRoutes(ctx: Ctx) {
     exigirCupo(p.id, 'usuarios')
     const permisos = permisosValidos(p, d.rol, d.permisos, d.sucursal_id)
     const { u, enlace } = nuevaCuenta(d.correo, d.nombre_visible, d.rol, p.comuna_id)
-    const m: Miembro = { id: uid(), pyme_id: p.id, usuario_id: u.id, rol: d.rol, sucursal_id: d.sucursal_id, permisos, creado_en: now() }
+    const m: Miembro = { id: uid(), pyme_id: p.id, usuario_id: u.id, rol: d.rol, sucursal_id: d.sucursal_id, permisos, creado_en: now(), perfil_publico: false, cargo: null, especialidad: null }
     db.miembros.push(m)
     const lugar = (d.sucursal_id ? db.sucursales.find(s => s.id === d.sucursal_id)?.nombre : null) ?? 'la casa matriz'
     const correo = correoEquipo({ nombre: u.nombre_visible, negocio: p.nombre_comercial, rol: d.rol, lugar, permisos, enlace })
@@ -208,6 +209,16 @@ export function registerSuiteRoutes(ctx: Ctx) {
     const d = parse(z.object({ permisos: z.array(z.string()), sucursal_id: z.string().nullable() }), req.body)
     if (!d.permisos.length) return fail(422, 'Asigna al menos un módulo o retira el acceso')
     Object.assign(m, { permisos: permisosValidos(p, m.rol, d.permisos, d.sucursal_id), sucursal_id: d.sucursal_id })
+    return vistaMiembro(m)
+  })
+
+  // El dueño decide quién aparece en el perfil público, con su cargo y especialidad (src/shared/atencion.ts).
+  on('PUT', '/pymes/:id/equipo/:mid/perfil-publico', req => {
+    const p = miPyme(req, 'equipo')
+    const d = parse(perfilPublicoMiembroSchema, req.body)
+    const m = db.miembros.find(x => x.id === req.params.mid && x.pyme_id === p.id)
+    if (!m) return fail(404, 'Integrante no encontrado')
+    Object.assign(m, { perfil_publico: d.visible, cargo: d.cargo || null, especialidad: d.especialidad || null })
     return vistaMiembro(m)
   })
 
@@ -549,6 +560,12 @@ export function registerSuiteRoutes(ctx: Ctx) {
       generado_en: now(), responsable: 'PetSuite', version_aviso: VERSION_PRIVACIDAD, cuenta: { ...cuenta, foto_url: cuenta.foto_url ?? null },
       mascotas: mascotas.map(m => ({ ...m, medallas: db.medallas.filter(md => md.mascota_id === m.id).map(md => ({ estado: md.estado, emitida_en: md.emitida_en })) })),
       accesos_otorgados: db.accesos.filter(a => a.otorgado_por === u.id).map(a => ({ clinica: db.pymes.find(p => p.id === a.pyme_id)?.nombre_comercial, permiso: a.permiso, vigente_hasta: a.vigente_hasta, revocado_en: a.revocado_en })),
+      certificados: db.certificados.filter(c => mascotas.some(m => m.id === c.mascota_id)).sort((a, b) => a.emitido_en.localeCompare(b.emitido_en))
+        .map(c => ({ mascota: mascotas.find(m => m.id === c.mascota_id)!.nombre, tipo: c.tipo, codigo: c.codigo, clinica: c.clinica, veterinario: c.veterinario, emitido_en: c.emitido_en, anulado_en: c.anulado_en })),
+      citas: db.citas.filter(c => c.tutor_id === u.id).sort((a, b) => a.inicio.localeCompare(b.inicio))
+        .map(c => ({ mascota: db.mascotas.find(m => m.id === c.mascota_id)?.nombre ?? null, negocio: db.pymes.find(p => p.id === c.pyme_id)?.nombre_comercial ?? null, inicio: c.inicio, motivo: c.motivo, estado: c.estado })),
+      adjuntos_clinicos: db.adjuntos_clinicos.filter(a => mascotas.some(m => m.id === a.mascota_id)).sort((a, b) => a.subido_en.localeCompare(b.subido_en))
+        .map(a => ({ mascota: mascotas.find(m => m.id === a.mascota_id)!.nombre, nombre: a.nombre, clinica: a.clinica, subido_en: a.subido_en })),
       publicaciones: db.publicaciones.filter(p => p.autor_id === u.id).map(p => ({ tipo: p.tipo, texto: p.texto, creado_en: p.creado_en, estado: p.estado })),
       comentarios: db.comentarios.filter(c => c.autor_id === u.id).map(c => ({ texto: c.texto, creado_en: c.creado_en, estado: c.estado })),
       consultas_a_negocios: db.contactos_pymes.filter(c => c.remitente_id === u.id).map(c => ({ negocio: db.pymes.find(p => p.id === c.pyme_id)?.nombre_comercial, mensaje: c.mensaje, respuesta: c.respuesta, creado_en: c.creado_en })),
@@ -599,6 +616,9 @@ export function registerSuiteRoutes(ctx: Ctx) {
     db.mensajes = db.mensajes.filter(m => !medallas.has(m.medalla_id))
     db.medallas = db.medallas.filter(md => !mascotas.has(md.mascota_id))
     db.accesos = db.accesos.filter(a => !mascotas.has(a.mascota_id))
+    db.adjuntos_clinicos = db.adjuntos_clinicos.filter(a => !mascotas.has(a.mascota_id))
+    db.certificados = db.certificados.filter(c => !mascotas.has(c.mascota_id))
+    db.citas = db.citas.filter(c => !mascotas.has(c.mascota_id))
     db.mascotas = db.mascotas.filter(m => !mascotas.has(m.id))
     db.imagenes = db.imagenes.filter(i => i.dueno_id !== u.id)
     for (const p of db.publicaciones) if (p.autor_id === u.id) p.estado = 'eliminada'

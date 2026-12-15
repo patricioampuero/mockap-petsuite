@@ -1167,3 +1167,192 @@ body:has(.modal-backdrop, .sidebar.is-open) .msn-dock { display: none; }
 .msn-fila:hover .msn-reportar, .msn-fila:focus-within .msn-reportar, .msn-reportar:focus-visible { opacity: 1; }
 @media (hover: none) { .msn-fila .msn-reportar { opacity: 0.8; } }
 .msn-burbuja.es-quitado { background: transparent; border: 1px dashed var(--color-border-subtle); color: var(--color-text-muted); font-style: italic; }
+
+/* ---------- Perfil de atención: urgencias, domicilio, especies y equipo visible ---------- */
+.chip-danger { background: var(--color-danger-soft); color: var(--tone-danger); }
+.explore-filters:has(.explore-toggles) { flex-wrap: wrap; gap: 0 12px; }
+.explore-toggles { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.explore-toggles .explore-toggle { margin-top: 8px; }
+.explore-species select { min-height: 0; padding: 0 4px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.explore-species:focus-within { outline: 2px solid var(--color-accent-solid); outline-offset: 2px; }
+.local-attention { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-pill); background: var(--color-info-soft); color: var(--color-accent-strong); font-weight: 650; font-size: 0.86rem; }
+.local-attention.is-urgent { background: var(--color-danger-soft); color: var(--tone-danger); }
+[data-mode="dark"] .local-attention:not(.is-urgent) { color: var(--color-text-primary); }
+.local-species { display: flex; flex-wrap: wrap; gap: 8px; }
+.local-species li { gap: 6px; padding: 6px 12px; border-radius: var(--radius-pill); }
+.local-species li::before { content: none; }
+.local-species svg { color: var(--color-accent-solid); }
+.local-team { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
+.local-team li { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface-adjusted); }
+.local-team li div { display: grid; gap: 2px; min-width: 0; }
+.local-team li span:not(.local-team-avatar) { color: var(--color-text-secondary); font-size: 0.9rem; }
+.local-team li small { color: var(--color-text-secondary); }
+.local-team-avatar { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--color-accent-solid); color: var(--color-accent-on-solid); font-weight: 700; }
+.attention-options { display: grid; gap: 10px; margin: 12px 0; }
+.settings-card .attention-option { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 10px; padding: 10px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); cursor: pointer; }
+.settings-card .attention-option input { width: 18px; height: 18px; min-height: 0; margin: 2px 0 0; padding: 0; box-shadow: none; }
+.attention-option span { display: grid; gap: 2px; }
+.attention-option small { color: var(--color-text-secondary); }
+.attention-species { margin: 0; padding: 0; border: 0; }
+.attention-species legend { margin-bottom: 8px; font-weight: 650; }
+.attention-chip { min-height: 36px; padding: 6px 14px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-pill); background: var(--color-bg-surface-adjusted); color: var(--color-text-primary); font: 600 0.86rem var(--font-body); cursor: pointer; }
+.attention-chip.active { border-color: var(--color-accent-solid); background: var(--color-info-soft); box-shadow: inset 0 0 0 1px var(--color-accent-solid); }
+
+/* ---------- Perfil clínico, fase 2: peso, plantillas y recordatorios de vacunas ---------- */
+.peso-chart { display: grid; gap: 12px; margin: 14px 0; padding: 16px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface); }
+.peso-chart-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 18px; }
+.peso-chart-head h3 { margin: 0; font-size: 1rem; }
+.peso-chart-head .eyebrow { margin: 0 0 2px; }
+.peso-chart-last { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 8px; color: var(--color-text-primary); }
+.peso-chart-last svg { color: var(--color-accent-strong); }
+.peso-chart-last strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.peso-chart-last small { grid-column: 1 / -1; color: var(--color-text-secondary); }
+.peso-chart-plot { position: relative; }
+.peso-chart-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.peso-chart-grid line { stroke: var(--color-border-subtle); stroke-width: 1; }
+.peso-chart-grid text, .peso-chart-axis { fill: var(--color-text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.peso-chart-cross { stroke: var(--color-text-muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.peso-chart-line { fill: none; stroke: var(--color-accent-solid); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.peso-chart-dot { fill: var(--color-accent-solid); stroke: var(--color-bg-surface); stroke-width: 2; transition: r .12s ease; }
+.peso-chart-hit { fill: transparent; }
+.peso-chart-point { cursor: pointer; outline: none; }
+.peso-chart-point:focus-visible .peso-chart-hit { stroke: var(--color-accent-strong); stroke-width: 2; }
+.peso-chart-tip { position: absolute; transform: translate(-50%, calc(-100% - 12px)); display: grid; gap: 2px; padding: 6px 10px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface-adjusted); color: var(--color-text-primary); box-shadow: 0 6px 18px rgb(0 0 0 / .14); pointer-events: none; white-space: nowrap; font-size: .85rem; }
+.peso-chart-tip strong { font-variant-numeric: tabular-nums; }
+.peso-chart-tip span { color: var(--color-text-secondary); }
+.peso-chart-table summary { cursor: pointer; color: var(--color-accent-strong); font-weight: 600; font-size: .9rem; }
+.peso-chart-table table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: .9rem; }
+.peso-chart-table th, .peso-chart-table td { padding: 6px 8px; border-bottom: 1px solid var(--color-border-subtle); text-align: left; }
+.peso-chart-table th { color: var(--color-text-secondary); font-weight: 600; }
+.peso-chart-table td:nth-child(2) { font-variant-numeric: tabular-nums; }
+.pet-health-section > .peso-chart { margin: 0; }
+.settings-form-grid .template-field { grid-column: 1 / -1; }
+.vaccine-reminders .chart-heading .muted { margin: 4px 0 0; }
+.reminder-row > div small.form-error { display: block; margin-top: 4px; }
+.reminder-row .chip svg { vertical-align: -2px; }
+@media (max-width: 600px) {
+  .peso-chart { padding: 12px; }
+  .peso-chart-grid text, .peso-chart-axis { font-size: 15px; }
+}
+.peso-chart-tip.is-below { transform: translate(-50%, 14px); }
+
+/* ---------- Perfil clínico, fase 3: certificados con QR y adjuntos ---------- */
+.cert-card { width: min(100%, 720px); display: grid; gap: 18px; padding: clamp(20px, 4vw, 36px); }
+.cert-card h1 { font-size: clamp(26px, 5vw, 34px); }
+.cert-status { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 14px 16px; border-radius: var(--radius-md); background: var(--color-success-soft); color: var(--color-text-primary); }
+.cert-status svg { color: var(--color-status-success); }
+.cert-status div { display: grid; gap: 2px; }
+.cert-status span { color: var(--color-text-secondary); }
+.cert-status.is-void { background: var(--color-danger-soft); }
+.cert-status.is-void svg { color: var(--color-danger); }
+.cert-head p { margin: 0; }
+.cert-head h1 { margin: 4px 0; }
+.cert-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0; }
+.cert-facts div { padding: 10px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); }
+.cert-facts dt { color: var(--color-text-secondary); font-size: .8rem; font-weight: 600; }
+.cert-facts dd { margin: 2px 0 0; color: var(--color-text-primary); font-weight: 700; overflow-wrap: anywhere; }
+.cert-section h2 { margin: 0 0 8px; font-size: 1rem; }
+.cert-section p { margin: 0; color: var(--color-text-primary); line-height: 1.5; white-space: pre-wrap; }
+.cert-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.cert-table th, .cert-table td { padding: 8px; border-bottom: 1px solid var(--color-border-subtle); text-align: left; }
+.cert-table th { color: var(--color-text-secondary); font-weight: 600; }
+.cert-foot { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; padding-top: 14px; border-top: 1px solid var(--color-border-subtle); }
+.cert-sign { display: grid; gap: 2px; }
+.cert-sign span { color: var(--color-text-secondary); font-size: .8rem; font-weight: 600; }
+.cert-sign small { color: var(--color-text-secondary); }
+.cert-code { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.cert-qr { display: grid; justify-items: center; gap: 4px; margin: 0; }
+.cert-qr img { width: 120px; height: 120px; border-radius: 8px; background: #fff; }
+.cert-qr figcaption { color: var(--color-text-secondary); font-size: .78rem; text-align: center; }
+.cert-note { margin: 0; color: var(--color-text-muted); font-size: .85rem; }
+.cert-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.cert-panel { display: grid; gap: 10px; margin: 16px 0; }
+.cert-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cert-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface); }
+.cert-list li > svg { color: var(--color-accent-strong); }
+.cert-list li div:not(.cert-list-actions) { display: grid; gap: 2px; min-width: 0; }
+.cert-list li small { color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.cert-list li.is-void strong { text-decoration: line-through; }
+.cert-list-actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.cert-list-actions a { display: inline-flex; align-items: center; gap: 4px; }
+.cert-form .form-note { grid-column: 1 / -1; margin: 0; }
+.record-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.record-file { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 4px 10px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-pill); background: var(--color-bg-subtle); color: var(--color-text-primary); font-size: .82rem; font-weight: 600; cursor: pointer; box-shadow: none; }
+.record-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.record-file small { color: var(--color-text-secondary); font-weight: 500; }
+.record-file.is-upload { border-style: dashed; color: var(--color-accent-strong); background: transparent; }
+.record-file.is-upload:focus-within { outline: 2px solid var(--color-accent-strong); outline-offset: 2px; }
+.record-files .form-error { flex-basis: 100%; display: flex; gap: 4px; align-items: center; }
+@media (max-width: 600px) {
+  .cert-foot { flex-direction: column; align-items: stretch; }
+  .cert-actions > * { flex: 1 1 100%; }
+}
+@media print {
+  @page { size: A4 portrait; margin: 14mm; }
+  html:has(.cert-page), body:has(.cert-page) { background: #fff !important; }
+  .cert-page { display: block; min-height: 0; padding: 0; background: #fff !important; }
+  .cert-page .cert-card { width: 100%; padding: 0; border: 0; box-shadow: none; background: #fff; color: #000; }
+  .cert-page .cert-card *, .cert-page .cert-card .muted { color: #000 !important; }
+  .cert-page .cert-status { border: .4mm solid #000; background: #fff; }
+  .cert-page .cert-facts div { border-color: #888; }
+  .cert-page .no-print { display: none !important; }
+}
+
+/* ---------- Perfil clínico, fase 4: agenda de citas ---------- */
+.agenda-tarjeta { display: grid; gap: 12px; margin: var(--space-5) 0; padding: 18px 20px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-bg-surface-adjusted); }
+.agenda-tarjeta.local-card { margin: 0; }
+.agenda-tarjeta h2 { margin: 0; font-size: 1.1rem; }
+.agenda-tarjeta p { margin: 0; }
+.agenda-tarjeta > .primary { justify-self: stretch; text-align: center; }
+.agenda-tarjeta > .text-button { justify-self: center; text-decoration: none; }
+.agenda-tarjeta-cabeza { display: flex; align-items: center; gap: 12px; }
+.agenda-tarjeta-cabeza .eyebrow { margin: 0 0 2px; }
+.agenda-icono { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--color-info-soft); color: var(--color-accent-solid); }
+.agenda-form { display: grid; gap: 12px; }
+.agenda-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.agenda-form legend { margin-bottom: 6px; color: var(--color-text-primary); font-size: 0.86rem; font-weight: 700; }
+.agenda-form legend small { color: var(--color-text-secondary); font-weight: 500; }
+.agenda-form label { display: grid; gap: 6px; color: var(--color-text-primary); font-size: 0.86rem; font-weight: 700; }
+.agenda-form input, .agenda-form select { width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); font: 400 0.92rem var(--font-body); }
+.agenda-form .form-error { margin: 0; }
+.agenda-dias { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.agenda-dia { display: grid; flex: none; min-width: 56px; padding: 6px 8px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); font: 500 0.8rem var(--font-body); line-height: 1.25; text-align: center; cursor: pointer; }
+.agenda-dia span { color: var(--color-text-secondary); text-transform: capitalize; }
+.agenda-dia strong { font-size: 0.92rem; }
+.agenda-turnos { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 6px; }
+.agenda-turno { min-height: 38px; padding: 6px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-pill); background: var(--color-bg-surface); color: var(--color-text-primary); font: 600 0.86rem var(--font-body); cursor: pointer; }
+.agenda-dia.active, .agenda-turno.active { border-color: var(--color-accent-solid); background: var(--color-info-soft); box-shadow: inset 0 0 0 1px var(--color-accent-solid); }
+.agenda-dia.active span { color: var(--color-text-primary); }
+.agenda-mias { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.agenda-mias li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--color-bg-surface); font-size: 0.86rem; }
+.agenda-mias li > span:first-of-type { flex: 1 1 140px; }
+.agenda-listo { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 var(--space-4); padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-success-soft); color: var(--color-text-primary); font-size: 0.9rem; }
+.agenda-tarjeta .agenda-listo { margin: 0; }
+.agenda-listo svg { flex: none; margin-top: 3px; color: var(--color-status-success); }
+.agenda-listo a, .agenda-cita-lugar a { color: var(--color-accent-strong); font-weight: 700; }
+.agenda-cita-lugar { gap: 2px 10px !important; }
+.agenda-cita-lugar span { display: inline-flex; align-items: center; gap: 4px; }
+.agenda-page .settings-card { margin-bottom: var(--space-4); }
+.agenda-page .settings-card h2 { margin: 0 0 12px; font-size: 1.1rem; }
+.agenda-page .page-title { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.agenda-page .page-title > .secondary { display: inline-flex; align-items: center; gap: 6px; }
+.agenda-page .user-filters { margin-bottom: var(--space-4); }
+.agenda-cuenta { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-left: 6px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--color-bg-surface-adjusted); color: var(--color-text-primary); font-size: 0.78rem; }
+.agenda-aviso { display: flex; align-items: flex-start; gap: 10px; margin-bottom: var(--space-4); }
+.agenda-aviso .text-button { padding: 0; }
+.agenda-lista { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.agenda-cita { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface); }
+.agenda-cita p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
+.agenda-cita-hora { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--color-text-primary); }
+.agenda-cita-hora .chip { margin-left: auto; }
+.agenda-nota { color: var(--color-text-secondary); font-size: 0.88rem; font-style: italic; }
+.agenda-cita-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.agenda-cita-acciones button, .agenda-cita > .text-button { display: inline-flex; align-items: center; gap: 6px; }
+.agenda-cita > .text-button { justify-self: start; padding: 4px 0; }
+.agenda-modal label { margin: 14px 0 6px; }
+.agenda-modal textarea { width: 100%; padding: 10px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-surface); color: var(--color-text-primary); font: 400 0.92rem var(--font-body); }
+.agenda-modal .modal-actions { margin-top: 12px; }
+@media (max-width: 600px) {
+  .agenda-cita-hora .chip { margin-left: 0; }
+  .agenda-page .page-title > .secondary { width: 100%; justify-content: center; }
+}

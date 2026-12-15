@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { BadgePercent, Briefcase, Building2, ChartColumn, Check, ChevronDown, ClipboardCheck, Compass, CreditCard, FileCheck, FileUser, Heart, HeartHandshake, House, Landmark, Lock, LogOut, Mail, Megaphone, Menu, MessageCircle, MessagesSquare, Package, PanelLeftClose, PanelLeftOpen, PawPrint, Settings, ShieldCheck, Stethoscope, Store, UserPlus, Users, UsersRound, X } from 'lucide-react'
+import { BadgePercent, Briefcase, Building2, CalendarCheck, CalendarDays, ChartColumn, Check, ChevronDown, ClipboardCheck, Compass, CreditCard, FileCheck, FileUser, Heart, HeartHandshake, House, Landmark, Lock, LogOut, Mail, Megaphone, Menu, MessageCircle, MessagesSquare, Package, PanelLeftClose, PanelLeftOpen, PawPrint, Settings, ShieldCheck, Stethoscope, Store, UserPlus, Users, UsersRound, X } from 'lucide-react'
 import { LogoMark, Photo } from './shared/media'
-import { api, getSession, modoDemo, setSession, type ApiRole, type Session } from './shared/api'
+import { api, getSession, iniciales, modoDemo, setSession, type ApiRole, type Session } from './shared/api'
 import { Login } from './modules/auth/Login'
 import { ResetPassword, VerifyEmail } from './modules/auth/AccountLinks'
 import { EmergencyView, TutorArea } from './modules/tutor/tutor'
@@ -21,6 +21,7 @@ import { resetDemo } from './mock/db'
 import { rolLabel, type Modulo } from './shared/permissions'
 import { cerrarChats, useSinLeer, vistaMensajes } from './modules/chat/chat'
 import { PaginaHallazgo } from './modules/chat/hallazgo'
+import { PaginaCertificado } from './modules/clinical/certificados'
 
 // [etiqueta, vista, módulo requerido]. Sin módulo, la vista es parte fija del rol.
 type MenuItem = readonly [string, string, Modulo?]
@@ -32,16 +33,16 @@ const esGrupo = (entry: MenuEntry): entry is MenuGroup => !Array.isArray(entry)
 const menuEmpresa = (perfil: string, dueno: boolean): MenuEntry[] => [
   ['Inicio', 'business-home'],
   { grupo: 'Mi negocio', icono: Briefcase, items: [[perfil, 'business-profile', 'perfil'], ...(dueno ? [['Documentos', 'documents', 'perfil'] as const] : []), ['Sucursales', 'branches', 'sucursales'], ['Catálogo', 'catalog', 'catalogo'], ['Equipo', 'team', 'equipo']] },
-  { grupo: 'Clientes', icono: MessagesSquare, items: [['Mensajes', 'contacts', 'contactos'], ['Métricas', 'metrics', 'metricas']] },
+  { grupo: 'Clientes', icono: MessagesSquare, items: [['Mensajes', 'contacts', 'contactos'], ['Agenda', 'agenda', 'contactos'], ['Métricas', 'metrics', 'metricas']] },
   { grupo: 'Promoción', icono: Megaphone, items: [['Publicidad', 'ads', 'publicidad'], ['Convenios', 'agreements', 'convenios']] },
   { grupo: 'Cuenta', icono: CreditCard, items: [['Suscripción', 'subscription', 'suscripcion'], ['Configuración', 'settings']] },
 ]
 const roleMenus: Record<ApiRole, readonly MenuEntry[]> = {
-  tutor: [['Inicio', 'home'], ['Mis mascotas', 'pets'], { grupo: 'Explorar y adoptar', icono: Compass, items: [['Directorio', 'directory'], ['Adopciones', 'adoption']] }, ['Mensajes', 'messages'], ['Muro comunal', 'community'], ['Configuración', 'settings']],
+  tutor: [['Inicio', 'home'], ['Mis mascotas', 'pets'], { grupo: 'Explorar y adoptar', icono: Compass, items: [['Directorio', 'directory'], ['Adopciones', 'adoption']] }, ['Mis citas', 'appointments'], ['Mensajes', 'messages'], ['Muro comunal', 'community'], ['Configuración', 'settings']],
   ong: [['Inicio', 'ong-home'], { grupo: 'Mi organización', icono: HeartHandshake, items: [['Perfil público', 'ong-profile'], ['Mis animales', 'animals']] }, ['Mensajes', 'ong-messages'], { grupo: 'Alianzas y difusión', icono: Megaphone, items: [['Convenios', 'ong-agreements'], ['Publicidad', 'ong-ads']] }, ['Configuración', 'settings']],
   pyme: menuEmpresa('Perfil del negocio', true),
   jefe_local: menuEmpresa('Perfil del local', false),
-  clinico: [['Inicio', 'clinical-home'], { grupo: 'Atención', icono: Stethoscope, items: [['Pacientes', 'patients', 'pacientes'], ['Mensajes', 'contacts', 'contactos']] }, ['Configuración', 'settings']],
+  clinico: [['Inicio', 'clinical-home'], { grupo: 'Atención', icono: Stethoscope, items: [['Pacientes', 'patients', 'pacientes'], ['Agenda', 'agenda', 'pacientes'], ['Mensajes', 'contacts', 'contactos']] }, ['Configuración', 'settings']],
   asesor: [['Inicio', 'admin-home'], { grupo: 'Cuentas', icono: Building2, items: [['Pymes y suscripciones', 'subscriptions', 'cuentas'], ['ONG', 'ongs', 'cuentas'], ['Crear cuentas', 'accounts', 'cuentas']] }, { grupo: 'Gestión', icono: ClipboardCheck, items: [['Aprobaciones', 'approvals', 'aprobaciones'], ['Cobranza', 'collections', 'cobranza'], ['Correos', 'emails', 'correos']] }, ['Configuración', 'settings']],
   admin: [['Inicio', 'admin-home'], { grupo: 'Comunidad', icono: Users, items: [['Usuarios', 'users', 'usuarios'], ['Moderación', 'moderation', 'moderacion']] }, { grupo: 'Cuentas comerciales', icono: Building2, items: [['Pymes y suscripciones', 'subscriptions', 'cuentas'], ['ONG', 'ongs', 'cuentas'], ['Aprobaciones', 'approvals', 'aprobaciones'], ['Cobranza', 'collections', 'cobranza']] }, { grupo: 'Cumplimiento', icono: Lock, items: [['Privacidad', 'privacy-admin', 'privacidad'], ['Correos', 'emails', 'correos']] }, ['Configuración', 'settings']],
 }
@@ -62,7 +63,7 @@ const vistasDe = (entries: readonly MenuEntry[]) => entries.flatMap(entry => esG
 const firstView: Record<ApiRole, string> = { tutor: 'home', pyme: 'business-home', jefe_local: 'business-home', clinico: 'clinical-home', asesor: 'admin-home', admin: 'admin-home', ong: 'ong-home' }
 
 const navIcons: Record<string, typeof House> = {
-  home: House, pets: PawPrint, directory: Store, community: Users, settings: Settings, messages: MessageCircle, 'ong-messages': MessageCircle,
+  home: House, pets: PawPrint, directory: Store, community: Users, settings: Settings, messages: MessageCircle, 'ong-messages': MessageCircle, appointments: CalendarCheck, agenda: CalendarDays,
   'business-home': House, 'business-profile': Store, documents: FileCheck, branches: Building2, catalog: Package, contacts: MessageCircle, team: UsersRound, ads: Megaphone, agreements: BadgePercent, metrics: ChartColumn, subscription: CreditCard,
   'clinical-home': House, patients: Stethoscope, 'admin-home': House, users: Users, moderation: ShieldCheck, subscriptions: CreditCard,
   adoption: Heart, 'ong-home': House, 'ong-profile': FileUser, animals: PawPrint, 'ong-agreements': BadgePercent, 'ong-ads': Megaphone, ongs: ShieldCheck,
@@ -180,10 +181,19 @@ function App() {
     const vista = vistaMensajes[user.rol]
     if (vista) { setActive(vista); setMenuAbierto(false) }
   }, [hash, user])
+  // #citas (desde la reserva en el perfil del negocio) abre «Mis citas» del tutor o la agenda del negocio.
+  useEffect(() => {
+    if (!hash.startsWith('#citas') || !user) return
+    window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    setHash('')
+    const vista = user.rol === 'tutor' ? 'appointments' : user.rol === 'pyme' || user.rol === 'jefe_local' || user.rol === 'clinico' ? 'agenda' : null
+    if (vista) { setActive(vista); setMenuAbierto(false) }
+  }, [hash, user])
 
   if (hash.startsWith('#qr/')) return <EmergencyView token={hash.slice(4)} />
   if (hash.startsWith('#emergency/')) return <EmergencyView token={null} />
   if (hash.startsWith('#hallazgo/')) return <PaginaHallazgo secreto={hash.slice(10)} />
+  if (hash.startsWith('#certificado/')) return <PaginaCertificado key={hash} codigo={hash.slice(13)} />
   if (hash.startsWith('#adopciones')) return <AdoptionCatalog standalone />
   if (hash.startsWith('#ong/')) return <PublicOngProfile id={hash.slice(5)} />
   if (hash.startsWith('#planes')) return <PublicPlans />

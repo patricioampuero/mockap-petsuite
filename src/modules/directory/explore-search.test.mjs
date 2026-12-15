@@ -38,7 +38,7 @@ test('la comuna incluye negocios con una sucursal en ella', () => {
 test('la búsqueda se puede compartir en la dirección', () => {
   const hash = hashExplorar({ q: 'baño perro', comuna: 'Puerto Montt', ofertas: true })
   assert.match(hash, /^#explorar\?/)
-  assert.deepEqual(filtrosDesdeHash(hash), { q: 'baño perro', comuna: 'Puerto Montt', rubro: '', ofertas: true })
+  assert.deepEqual(filtrosDesdeHash(hash), { q: 'baño perro', comuna: 'Puerto Montt', rubro: '', ofertas: true, urgencias: false, domicilio: false, especie: '' })
   assert.equal(hashExplorar({}), '#explorar')
 })
 
@@ -49,4 +49,20 @@ test('explica con qué servicio coincide un negocio que no lo dice en su nombre'
   assert.equal(coincidencia(pymes[2], 'corte de uñas'), 'Corte de uñas')
   assert.equal(coincidencia(pymes[2], 'peluqueria'), null, 'si está en el nombre o el rubro no hace falta explicarlo')
   assert.equal(coincidencia(pymes[0], ''), null)
+})
+test('filtra por urgencias, domicilio y especie, y la búsqueda los encuentra', () => {
+  const lista = [
+    negocio('urg', 'Clínica Norte', 'veterinaria', [], { urgencias_24h: true, especies: ['perros', 'exoticos'] }),
+    negocio('dom', 'Vet Móvil', 'veterinaria', [], { a_domicilio: true, especies: ['gatos'] }),
+    negocio('nada', 'Clínica Centro', 'veterinaria', []),
+  ]
+  assert.deepEqual(ids(buscar(lista, { ...todo, urgencias: true })), ['urg'])
+  assert.deepEqual(ids(buscar(lista, { ...todo, domicilio: true })), ['dom'])
+  assert.deepEqual(ids(buscar(lista, { ...todo, especie: 'gatos' })), ['dom'])
+  assert.deepEqual(ids(buscar(lista, { ...todo, q: 'emergencia' })), ['urg'])
+  assert.deepEqual(ids(buscar(lista, { ...todo, q: 'exoticos' })), ['urg'])
+  assert.equal(coincidencia(lista[1], 'domicilio'), 'Atención a domicilio')
+  const f = { ...todo, urgencias: true, domicilio: true, especie: 'aves' }
+  assert.deepEqual(filtrosDesdeHash(hashExplorar(f)), { ...f, comuna: '', q: '', rubro: '' })
+  assert.equal(hashExplorar(todo), '#explorar')
 })

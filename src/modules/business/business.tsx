@@ -6,6 +6,7 @@ import { api, clp, errorText, fechaCorta, fechaLarga, hoy, modoDemo, ofertaVigen
 import { instruccionesTransferencia } from '../../shared/pagos'
 import { BusinessProfile } from './business-profile'
 import { BusinessContacts } from './business-contacts'
+import { AgendaNegocio } from '../agenda/agenda'
 import { Branches, Team } from './team'
 import { AdsManager, PymeAgreements } from '../promotions/promotions'
 import { PlanBadge, PlanGrid, UsageMeters } from '../plans/plans-ui'
@@ -175,6 +176,7 @@ export function BusinessArea({ active, setActive }: { active: string; setActive?
   if (active === 'branches') return <Branches pyme={pyme} />
   if (active === 'catalog') return <Catalog pyme={pyme} />
   if (active === 'contacts') return <BusinessContacts pyme={pyme} />
+  if (active === 'agenda') return <AgendaNegocio pyme={pyme} onPerfil={pyme.permisos.includes('perfil') && !pyme.sucursal ? () => setActive?.('business-profile') : undefined} />
   if (active === 'team') return <Team pyme={pyme} onChange={reload} />
   if (active === 'ads') return <AdsManager base={`/pymes/${pyme.id}`} plan={pyme.plan} autor="pyme" />
   if (active === 'agreements') return <PymeAgreements pyme={pyme} />

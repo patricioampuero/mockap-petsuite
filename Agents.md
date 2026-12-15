@@ -1492,6 +1492,163 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
   - Chromium (Edge) sobre la build de Pages: un tutor reporta un animal y un negocio desde la interfaz; el administrador ve la cola, filtra por tipo, quita el animal, lo ve en el historial y lo restaura. A 1366 px en claro y a 390 px en claro y oscuro, sin errores de JavaScript ni desbordamiento horizontal.
   - No se probó en el navegador el botón «Reportar» de los mensajes de chat ni la marca «Quitado por moderación» de «Mis animales»; las rutas y los datos que usan sí están cubiertos por la prueba de paridad en el API y el mock.
 
+## 2026-12-10
+
+### Perfil clínico, fase 1: urgencias, domicilio, especies y equipo visible
+
+- Fecha: 2026-12-10.
+- Rama: `efrax2/perfil-clinico-publico`, creada sobre `efrax2/moderacion-historial-y-reportes-ampliados`, que aún no está en `main`, a pedido del usuario. Se fusiona después de ella.
+- Archivos agregados: `backend/db/migrations/016_perfil_atencion.sql` y `src/shared/atencion.ts`.
+- Archivos modificados:
+  - API: `backend/api/negocio.ts`, `backend/api/pymes.ts` y `backend/api/equipo.ts`.
+  - Mock: `src/mock/db.ts` (clave `petsuite-mock-db-v11`), `src/mock/server.ts` y `src/mock/suite.ts`.
+  - Base: `backend/db/seed.mjs`.
+  - Compartidos: `src/shared/api.ts` y `src/shared/validators.ts`.
+  - Interfaz: `src/modules/directory/explore.tsx`, `src/modules/directory/explore-search.ts`, `src/modules/directory/public-business.tsx`, `src/modules/directory/directory.tsx`, `src/modules/business/business-profile.tsx`, `src/modules/business/team.tsx` y `src/styles/design-pro.css`.
+  - Pruebas: `backend/api/paridad.test.mjs` y `src/modules/directory/explore-search.test.mjs`.
+  - Bitácora: `Agents.md`.
+- Cambio realizado:
+  - **Cómo atiende el negocio.** En «Perfil del negocio», la tarjeta «Atención» permite marcar urgencias 24 horas (solo veterinarias), atención a domicilio y las especies que atiende (perros, gatos, exóticos, aves, conejos y roedores, caballos y animales de granja; las tiendas no las eligen). `PATCH /pymes/:id/perfil` acepta `urgencias_24h`, `a_domicilio` y `especies`. Si no vienen, el negocio conserva lo que tenía. Las especies se guardan sin repetir y en un orden fijo.
+  - **Explorar.** Nuevos filtros «Urgencias 24 h», «A domicilio» y por especie, que quedan en la dirección (`urgencias=1`, `domicilio=1`, `especie=`). Las tarjetas muestran «Urgencias 24 h» y «A domicilio». La búsqueda también los encuentra: «emergencia», «domicilio» o «exóticos». Los filtros van en una fila propia, para no recortar las categorías. El orden de los resultados no cambia.
+  - **Perfil público** (`#local/<id>` y la ficha del directorio): insignias de urgencias y domicilio, «Especies que atiende» y la sección «Equipo».
+  - **Equipo visible.** En «Equipo», el botón «Perfil público» deja al dueño mostrar a un integrante con su cargo (obligatorio) y su especialidad (opcional), con la ruta nueva `PUT /pymes/:id/equipo/:mid/perfil-publico`. `GET /pymes/:id` devuelve `equipo` como lista blanca (`nombre`, `cargo` y `especialidad`): nunca el correo, los permisos ni ids. Solo aparecen integrantes con la cuenta activa, y las fichas con información pública no tienen equipo.
+  - **Migración 016.** Columnas `urgencias_24h`, `a_domicilio` y `especies` en `pymes` (con las especies válidas en una restricción), y `perfil_publico`, `cargo` y `especialidad` en `miembros`. Una restricción impide mostrar a alguien sin cargo.
+  - La lista de especies vive en `explore-search.ts`, porque las pruebas cargan ese archivo con Node sin empaquetar y no admite importaciones; `src/shared/atencion.ts` la reutiliza para las validaciones.
+  - Demo: la Clínica Veterinaria Sur atiende urgencias, a domicilio y cuatro especies, y muestra al Dr. Luis Pérez en su equipo.
+- Motivo: el usuario pidió aplicar las ideas para ampliar el perfil clínico, por fases. Esta es la fase 1 (perfil público). Los servicios con precio y los convenios con ONG ya se mostraban en el perfil (catálogo y cupones), así que no se tocaron.
+- Pendiente: aplicar las migraciones 015 y 016 en la base real y en la de la demo antes de fusionar (`node --env-file=.env.production.local backend/db/migrate.mjs`). Sin la 016, `GET /pymes` falla. No se aplicaron desde esta sesión.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 64 de 64 y `git diff --check` correcto.
+  - La paridad suma la atención (especie inválida, tipo inválido, guardado, campos que se conservan y lectura pública con lista blanca) y el perfil público del integrante (sin cargo, especialidad larga, inexistente, jefe de local sin permiso 403, otra Pyme 404, mostrar, ver con la cuenta pendiente y activa, y ocultar). `explore-search.test.mjs` suma los filtros, la búsqueda por atención y la dirección compartible.
+  - Edge Chromium sobre la build de Pages: Explorar con «Urgencias 24 h» y la especie «Aves», y el perfil de la clínica, a 1366 y 390 px en claro y oscuro. Además, la dueña edita la atención y el perfil público del clínico (1366 claro y 390 oscuro), y el cambio se ve en `#local/<id>`. Sin errores de JavaScript ni desbordamiento horizontal. La revisión llevó a dos correcciones: los filtros recortaban las categorías y las casillas quedaban encima de su texto.
+
+### Perfil clínico, fase 2: recordatorios de vacunas, plantillas y peso
+
+- Fecha: 2026-12-10.
+- Rama: `efrax2/perfil-clinico-herramientas`, creada sobre `efrax2/perfil-clinico-publico`, que aún no está en `main`. Se fusiona después de ella.
+- Archivos agregados: `backend/db/migrations/017_recordatorio_vacuna.sql`, `src/shared/clinica.ts`, `src/shared/clinica.test.mjs`, `src/shared/peso-chart.tsx` y `src/modules/clinical/plantillas.ts`.
+- Archivos modificados:
+  - API: `backend/api/ficha.ts` y `backend/api/auth.ts`.
+  - Mock: `src/mock/server.ts` y `src/mock/db.ts` (clave `petsuite-mock-db-v12`).
+  - Compartidos: `src/shared/api.ts` y `src/shared/limites.ts`.
+  - Interfaz: `src/modules/clinical/clinical.tsx`, `src/modules/tutor/tutor.tsx` y `src/styles/design-pro.css`.
+  - Pruebas: `backend/api/paridad.test.mjs` y `package.json`.
+  - Bitácora: `Agents.md`.
+- Cambio realizado:
+  - **Peso.** Una atención puede llevar `peso_kg`, de 0,05 a 200 kg. `POST` y `PATCH /mascotas/:id/registros` lo aceptan solo en atenciones; en una vacuna o un tratamiento responden 400. Si el `PATCH` de una atención no lo trae, el peso se quita. Va dentro de la ficha (JSONB), sin columnas nuevas.
+  - **Curva de peso.** La ficha que abre la clínica y la del tutor (Mis mascotas) muestran «Peso (kg) por fecha de atención»: el último peso con su cambio desde el anterior, la línea con detalle al pasar el cursor o al enfocar cada punto con el teclado, y una tabla con todos los registros. Las atenciones anuladas no cuentan.
+  - **Plantillas.** El formulario de la clínica ofrece ocho registros comunes (control sano, consulta digestiva y dermatológica; Óctuple, Antirrábica y Triple felina con la próxima dosis a 12 meses; desparasitación y antibiótico). Llenan el tipo, el título, las notas y la próxima dosis, y la clínica ajusta lo que necesite. Es solo interfaz.
+  - **Recordatorios de vacunas.**
+    - `GET /mascotas/accesibles` suma `proxima_vacuna` (nombre y fecha). De cada vacuna cuenta solo la dosis más reciente no anulada. El historial no viaja en la lista.
+    - En el Inicio y en Pacientes, el panel «Vacunas por vencer» lista las dosis que vencen en 30 días o ya vencieron.
+    - «Avisar al tutor» (`POST /mascotas/:id/recordatorio-vacuna`) le envía un correo con solo la mascota, la vacuna y la fecha. Lo puede usar el personal clínico con acceso vigente, de lectura o de registro. Responde 403 a otros, 404 si la mascota no existe y 422 si no hay una dosis por vencer.
+    - Límite en `src/shared/limites.ts`: un aviso por mascota cada 7 días, venga de la clínica que venga.
+  - **Migración 017**: el tipo de correo `recordatorio_vacuna`.
+  - Demo: Luna tiene tres pesos y una Óctuple que vence en 12 días. La clínica la ve cuando Ana le da acceso.
+- Motivo: fase 2 de las herramientas del clínico, pedidas por el usuario.
+- Pendiente: aplicar las migraciones 015, 016 y 017 en la base real y en la de demo antes de fusionar (`npm run db:migrate` y `node --env-file=.env.production.local backend/db/migrate.mjs`). Sin la 017, «Avisar al tutor» responde con error en el API real. En esta sesión no hay archivos `.env` con las conexiones, así que no se aplicaron.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 68 de 68 y `git diff --check` correcto.
+  - `clinica.test.mjs` (nuevo) prueba la próxima vacuna (dosis más reciente, anuladas, sin próxima fecha), los días que faltan, los pesos y el texto del correo.
+  - La paridad suma, en ambos backends:
+    - el peso en vacunas (400), en cero o como texto (400), el guardado y su edición;
+    - el recordatorio antes del acceso (403), del tutor (403), de una mascota inexistente (404), sin vacuna por vencer (422), el aviso enviado, la repetición (429) y el correo en la bandeja.
+  - Edge sobre la build de Pages, a 1366 y 390 px en claro y oscuro:
+    - Ana ve la curva de Luna.
+    - La clínica ve «Luna · Óctuple, vence en 12 días» y envía el aviso, que llega a la bandeja.
+    - En la ficha, la plantilla Antirrábica propone la próxima dosis a un año. Una atención con 29,1 kg suma el cuarto punto a la curva, y el detalle aparece al pasar el cursor.
+    - Sin errores de JavaScript ni desbordamiento horizontal.
+    - La revisión llevó a mover el detalle debajo del punto cuando tapaba el título.
+
+### Perfil clínico, fase 3: certificados con QR y adjuntos
+
+- Fecha: 2026-12-10.
+- Rama: `efrax2/perfil-clinico-certificados`, creada sobre `efrax2/perfil-clinico-herramientas`, que aún no está en `main`. Se fusiona después de ella.
+- Archivos agregados: `backend/db/migrations/018_certificados_y_adjuntos.sql`, `backend/api/certificados.ts`, `src/mock/certificados.ts`, `src/shared/certificados.ts`, `src/shared/certificados.test.mjs` y `src/modules/clinical/certificados.tsx`.
+- Archivos modificados:
+  - API: `backend/api/ficha.ts` (exporta los permisos de la ficha), `backend/api/index.ts`, `backend/api/privacidad.ts` y `backend/http.mjs`.
+  - Mock: `src/mock/server.ts`, `src/mock/suite.ts` y `src/mock/db.ts` (clave `petsuite-mock-db-v13`).
+  - Base: `backend/db/seed.mjs`.
+  - Compartidos: `src/shared/documentos.ts` (`archivoSchema`, compartido con los adjuntos).
+  - Interfaz: `src/App.tsx`, `src/modules/clinical/clinical.tsx`, `src/modules/tutor/tutor.tsx` y `src/styles/design-pro.css`.
+  - Pruebas: `backend/api/paridad.test.mjs` y `package.json`.
+  - Bitácora: `Agents.md`.
+- Cambio realizado:
+  - **Certificados.** La clínica con acceso de registro emite un certificado de vacunación o de salud, con observaciones opcionales (`POST /mascotas/:id/certificados`).
+    - Cada certificado guarda una copia de los datos al emitirse: la mascota (nombre, especie, raza, sexo y nacimiento) y, en el de vacunación, las dosis vigentes. Si después se edita la ficha, el certificado no cambia.
+    - No incluye alergias, condiciones, medicamentos ni datos del tutor.
+    - Uno de vacunación sin vacunas vigentes responde 422.
+  - **Verificación pública** en `#certificado/<código>` (`GET /certificados/:codigo`), sin sesión.
+    - El código es aleatorio, de 32 caracteres.
+    - La respuesta es una lista blanca: tipo, mascota, vacunas, observaciones, clínica, veterinario, fecha y si está anulado. No lleva ids ni el motivo de la anulación.
+    - La página muestra «Certificado válido» o «Certificado anulado: ya no es válido», un QR que vuelve a la misma dirección y los botones Imprimir y Compartir enlace. Impreso sale en blanco y negro, sin los botones.
+  - **Anular.** Solo la clínica que lo emitió puede anularlo, indicando un motivo (`POST …/certificados/:cid/anular`). El certificado no se borra y la verificación pública muestra que ya no es válido.
+  - **Lista.** El tutor y las clínicas con acceso ven los certificados de la mascota (`GET /mascotas/:id/certificados`), con «Ver e imprimir». La clínica además los emite y anula desde la ficha del paciente.
+  - **Adjuntos.**
+    - La clínica adjunta a sus registros vigentes un PDF, JPG o PNG de hasta 2 MB: exámenes, informes o recetas (`POST /mascotas/:id/registros/:rid/adjuntos`).
+    - Se aplican las mismas reglas que a los documentos de validación: se revisa la firma real del archivo y una foto se reduce y pierde sus metadatos.
+    - Cada registro admite hasta 5 archivos. No se borran, para que el historial sea trazable.
+    - El tutor y las clínicas con acceso los ven bajo cada registro y los descargan como adjunto privado (`GET /mascotas/:id/adjuntos` y `…/adjuntos/:aid/archivo`).
+    - El cuerpo HTTP de esa ruta acepta hasta 3 MB, como el de los documentos.
+  - **Migración 018**: tablas `adjuntos_clinicos` y `certificados`, con RLS. Se borran con la mascota.
+  - **Privacidad**: la descarga de datos del tutor incluye sus certificados y la lista de adjuntos, sin el contenido de los archivos. La supresión de la cuenta los borra.
+  - En la demo, un adjunto de más de 300 KB queda registrado sin su contenido, como los documentos.
+- Motivo: fase 3 de las herramientas del clínico, pedida por el usuario.
+- Pendiente: aplicar las migraciones 015 a 018 en la base real y en la de demo antes de fusionar. Sin la 018, los certificados, los adjuntos y la descarga de datos fallan en el API real. En esta sesión no hay archivos `.env` con las conexiones, así que no se aplicaron.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 70 de 70 y `git diff --check` correcto.
+  - `certificados.test.mjs` (nuevo) comprueba la copia de las vacunas vigentes y la lista blanca de la verificación pública.
+  - La paridad suma, en ambos backends:
+    - **Certificados:** emisión por el tutor (403) y sin acceso de registro (403); tipo inválido y observaciones largas (400); los dos tipos; la lista para el tutor, la clínica y otro tutor (403); la verificación pública con un código corto o inexistente (404); y la anulación con un motivo corto (400), un certificado inexistente (404), por el tutor (403), correcta y repetida (422).
+    - **Adjuntos:** subida por el tutor (403), a un registro anulado (422), inexistente (404) o ajeno (403); un tipo o un archivo falso (400); cinco archivos y el sexto (422); la lista; y la descarga por el tutor, por la clínica, inexistente y por otro tutor.
+    - **Solo lectura:** con ese acceso la clínica ve, pero no emite ni anula.
+  - Edge sobre la build de Pages, a 1366 y 390 px en claro y oscuro:
+    - La clínica registra una atención, le adjunta un PDF y lo descarga; emite los dos certificados y anula el de salud.
+    - La verificación pública muestra las vacunas, la firma y el QR; el anulado y el código inexistente muestran sus mensajes.
+    - El tutor ve los certificados y el adjunto.
+    - Se revisó la versión impresa.
+    - Sin errores de JavaScript ni desbordamiento horizontal.
+
+### Perfil clínico, fase 4: agenda de citas
+
+- Fecha: 2026-12-10.
+- Rama: `efrax2/perfil-clinico-agenda`, creada sobre `efrax2/perfil-clinico-certificados`, que aún no está en `main`. Se fusiona después de ella.
+- Archivos agregados: `backend/db/migrations/019_agenda_citas.sql`, `backend/api/agenda.ts`, `src/mock/agenda.ts`, `src/shared/agenda.ts` y `src/modules/agenda/agenda.tsx`.
+- Archivos modificados:
+  - API: `backend/api/index.ts`, `backend/api/negocio.ts`, `backend/api/pymes.ts`, `backend/api/auth.ts` y `backend/api/privacidad.ts`.
+  - Mock: `src/mock/server.ts`, `src/mock/suite.ts` y `src/mock/db.ts` (clave `petsuite-mock-db-v14`).
+  - Base: `backend/db/seed.mjs`.
+  - Compartidos: `src/shared/api.ts`, `src/shared/atencion.ts`, `src/shared/limites.ts`, `src/modules/directory/directory-hours.ts` (turnos libres en hora de Chile).
+  - Interfaz: `src/App.tsx`, `src/modules/tutor/tutor.tsx`, `src/modules/business/business.tsx`, `src/modules/business/business-profile.tsx`, `src/modules/clinical/clinical.tsx`, `src/modules/directory/public-business.tsx`, `src/modules/directory/directory.tsx` y `src/styles/design-pro.css`.
+  - Pruebas: `backend/api/paridad.test.mjs` y `src/modules/directory/directory-hours.test.mjs`.
+  - Bitácora: `Agents.md`.
+- Cambio realizado:
+  - **Agenda en línea.** En «Perfil del negocio», la tarjeta Atención suma «Agenda en línea», solo para veterinarias y peluquerías (`agenda_activa`). En otro rubro el API la deja apagada aunque se pida.
+  - **Turnos libres.** Salen del horario semanal del negocio, en bloques de 30 minutos, para los próximos 14 días y con al menos 60 minutos de anticipación, calculados en hora de Chile (verano e invierno). `GET /pymes/:id/agenda` es público y devuelve solo `activa`, la duración y los horarios libres, sin datos de quién reservó. Una ficha con información pública responde 404.
+  - **Pedir hora** (`POST /citas`, solo tutores):
+    - Desde el perfil del negocio (Explorar y el directorio), el tutor elige día, hora, mascota y motivo.
+    - Sin sesión, la tarjeta invita a crear una cuenta.
+    - Rechazos: mascota ajena (403), negocio sin agenda (422), más de 3 horas activas con el mismo negocio (422) y un turno tomado o fuera del horario (409).
+    - Un índice único en la base impide que dos solicitudes tomen el mismo turno, y la ruta bloquea el negocio mientras revisa.
+    - Límite en `src/shared/limites.ts`: 10 solicitudes por cliente y hora.
+    - El dueño del negocio recibe un correo.
+  - **Mis citas** (tutor, `GET /citas`): próximas, anteriores y canceladas, con el estado, el motivo del rechazo y «Cancelar hora». `#citas` abre esta vista (o la agenda, en un negocio).
+  - **Agenda del negocio** (`GET /pymes/:id/citas`), en «Clientes» para el dueño y el equipo con Mensajes, y en «Atención» para el personal clínico:
+    - Pestañas «Por confirmar», «Confirmadas» e «Historial», agrupadas por día.
+    - Muestra la mascota, su especie, el nombre del tutor y el motivo; nunca su correo ni su teléfono.
+    - «Confirmar» (`POST /citas/:id/confirmar`), «Rechazar» con un motivo obligatorio (`…/rechazar`) y «Cancelar» con un motivo opcional (`…/cancelar`, que también usa el tutor). Cada cambio avisa por correo al otro lado.
+    - Si la agenda está apagada, la vista lo dice y lleva al perfil.
+  - **Migración 019**: columna `pymes.agenda_activa`, tabla `citas` con RLS (se borra con la mascota, el tutor o el negocio) y el tipo de correo `cita`.
+  - **Privacidad**: la descarga de datos del tutor incluye sus citas, y la supresión de la cuenta las borra.
+  - Demo: la Clínica Veterinaria Sur tiene la agenda activa.
+- Motivo: fase 4 de las herramientas del clínico, pedida por el usuario.
+- Pendiente: aplicar las migraciones 015 a 019 en la base real y en la de demo antes de fusionar. Sin la 019, `GET /pymes` falla en el API real. En esta sesión no hay archivos `.env` con las conexiones, así que no se aplicaron.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 72 de 72 y `git diff --check` correcto.
+  - `directory-hours.test.mjs` suma los turnos libres: hora de Chile en verano e invierno, anticipación, turnos ocupados y un horario sin días abiertos.
+  - La paridad suma un guion de agenda en ambos backends: la agenda activa, apagada, de una tienda, de una ficha pública y de un negocio inexistente; las reservas sin sesión, de otro rol, con datos inválidos, en un negocio inexistente o sin agenda, con una mascota ajena y fuera del horario; el turno repetido (409) y la cuarta hora (422); quién ve las citas (tutor, otro tutor, dueño, clínico, jefe de otro local); confirmar, rechazar y cancelar con sus permisos y repeticiones; volver a pedir un turno liberado; los correos y la descarga de datos. Los turnos dependen de la hora en que corre cada backend, así que la agenda se compara por forma.
+  - Edge sobre la build de Pages, a 1366 y 390 px en claro y oscuro: el tutor pide dos horas desde el perfil público (y ve el error sin motivo); la veterinaria confirma una y rechaza la otra (con el error sin motivo); el clínico ve el historial; el tutor ve «Mis citas» y cancela; llegan los cuatro correos; la tarjeta sin sesión y la reserva dentro del modal del directorio. Sin errores de JavaScript ni desbordamiento horizontal.
+
 ## 2026-12-11
 
 ### Foto de perfil para tutores en la cuenta y el muro

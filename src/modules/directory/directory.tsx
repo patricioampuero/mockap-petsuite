@@ -7,11 +7,13 @@ import { Photo, fotoNegocio } from '../../shared/media'
 import { api, clp, errorText, fechaCorta, type ItemCatalogo, type PymePerfil, type PymeResumen, type Comuna, type SucursalPublica } from '../../shared/api'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/feedback'
 import { TarjetaChat } from '../chat/chat'
+import { ReservarCita } from '../agenda/agenda'
 import { ReportButton } from '../../shared/report-dialog'
 import { FICHA_PUBLICA } from '../../shared/fichas'
 import { useModalFocus } from '../../shared/accessibility'
 import { directionsUrl, isOpenNow, statusForBusiness, statusForSchedule } from './directory-hours'
 import { SELLO, buscar, rubroLabel } from './explore-search'
+import { especieLabel, palabrasAtencion, type Especie } from '../../shared/atencion'
 
 const rubros = [['', 'Todas'], ['veterinaria', 'Veterinarias'], ['tienda', 'Tiendas'], ['peluqueria', 'Peluquerías']] as const
 export const diaLabel: Record<string, string> = { 'lun-vie': 'Lunes a viernes', sab: 'Sábado', dom: 'Domingo' }
@@ -121,6 +123,7 @@ function PymeModal({ id, now, onClose }: { id: string; now: Date; onClose: () =>
    return <div className="modal-backdrop directory-profile-backdrop" onClick={event => { if (event.target === event.currentTarget) onClose() }}><article className="modal store-modal directory-profile-modal" role="dialog" aria-modal="true" aria-labelledby="directory-business-title"><div className="directory-profile-scroll"><Photo src={fotoNegocio(pyme)} nombre={pyme.nombre_comercial} className="business-hero modal-photo" /><p className="eyebrow">{(rubroLabel[pyme.rubro] || pyme.rubro).toUpperCase()} · {pyme.comuna?.toUpperCase()}</p><h2 id="directory-business-title">{pyme.nombre_comercial}</h2><p className="muted">{pyme.descripcion}</p>
      <div className="store-info">{pyme.direccion && <span><MapPin size={16} /> {pyme.direccion}</span>}{Object.entries(pyme.horario || {}).filter(([, hours]) => hours?.trim()).map(([dia, h]) => <span key={dia}><Clock3 size={16} /> {diaLabel[dia] || dia}: {h}</span>)}<span className={`store-open-status${openStatus.open ? ' is-open' : openStatus.known ? ' is-closed' : ''}`}><Clock3 size={16} /> {openStatus.text}</span>{mainDirections && <a className="secondary store-directions" href={mainDirections} target="_blank" rel="noopener noreferrer"><Navigation size={16} /> Cómo llegar</a>}</div>
     {!!pyme.servicios?.length && <div className="chip-row service-chips" aria-label="Servicios destacados">{pyme.servicios.map(s => <span className="chip chip-info" key={s}>{s}</span>)}</div>}
+    {!!palabrasAtencion(pyme).length && <div className="chip-row service-chips" aria-label="Cómo atiende">{pyme.urgencias_24h && <span className="chip chip-danger">Urgencias 24 h</span>}{pyme.a_domicilio && <span className="chip chip-info">A domicilio</span>}{(pyme.especies ?? []).map(e => <span className="chip" key={e}>{especieLabel[e as Especie] ?? e}</span>)}</div>}
     {!!pyme.cupones?.length && <><div className="section-heading"><h3>Cupones con ONG aliadas</h3></div><p className="muted">Presenta el código al pagar: tu compra apoya a la organización.</p><CouponList cupones={pyme.cupones} por="ong" /></>}
      {!!pyme.sucursales?.length && <><div className="section-heading"><h3>Sucursales</h3></div><BranchList sucursales={pyme.sucursales} now={now} /></>}
     {pyme.sin_reclamar
@@ -130,6 +133,6 @@ function PymeModal({ id, now, onClose }: { id: string; now: Date; onClose: () =>
         <BusinessCatalog items={pyme.catalogo} onView={itemId => track('vista_item', itemId)} /></>}
     <div className="qr-actions">{pyme.telefono && <a className="secondary" href={`tel:${pyme.telefono}`} onClick={() => track('clic_contacto')}><Phone size={16} /> Llamar</a>}{wa && <a className="primary" href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" onClick={() => track('clic_whatsapp')}><MessageCircle size={16} /> WhatsApp</a>}</div>
     {!pyme.telefono && !wa && <p className="muted">Este negocio no publicó un medio de contacto.</p>}
-    {pyme.sin_reclamar ? <p className="muted">{FICHA_PUBLICA.sinConsultas}</p> : <><TarjetaChat tipo="pyme" entidadId={id} nombre={pyme.nombre_comercial} foto={fotoNegocio(pyme)} antesDeAbrir={onClose} /><ReportButton target={{ tipo: 'negocio', id, autor: pyme.nombre_comercial }} label="Reportar este negocio" /></>}
+    {pyme.sin_reclamar ? <p className="muted">{FICHA_PUBLICA.sinConsultas}</p> : <><TarjetaChat tipo="pyme" entidadId={id} nombre={pyme.nombre_comercial} foto={fotoNegocio(pyme)} antesDeAbrir={onClose} /><ReservarCita pyme={pyme} /><ReportButton target={{ tipo: 'negocio', id, autor: pyme.nombre_comercial }} label="Reportar este negocio" /></>}
      <button className="secondary full" onClick={onClose}>Seguir explorando</button></div></article></div>
 }

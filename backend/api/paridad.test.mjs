@@ -278,6 +278,7 @@ test('Ficha Única: mascotas, accesos clínicos, registros con autoría, medalla
 
     // Acceso clínico temporal.
     await call('GET', '/mascotas/accesibles', undefined, 'clinico')
+    await call('POST', `/mascotas/${luna}/recordatorio-vacuna`, {}, 'clinico')
     await call('GET', `/mascotas/${luna}/ficha`, undefined, 'clinico')
     await call('POST', `/mascotas/${luna}/accesos`, { pyme_id: tienda, permiso: 'escritura', dias: 7 }, 'tutor')
     await call('POST', `/mascotas/${luna}/accesos`, { pyme_id: vet, permiso: 'escritura', dias: 31 }, 'tutor')
@@ -288,12 +289,28 @@ test('Ficha Única: mascotas, accesos clínicos, registros con autoría, medalla
     await call('GET', '/mascotas/accesibles', undefined, 'clinico')
     const { data: vistaClinica } = await call('GET', `/mascotas/${luna}/ficha`, undefined, 'clinico')
 
+    // Recordatorio de vacuna: solo la clínica con acceso, solo si una dosis vence en 30 días, uno por mascota cada 7 días.
+    await call('POST', `/mascotas/${luna}/recordatorio-vacuna`, {}, 'tutor')
+    await call('POST', `/mascotas/${luna}/recordatorio-vacuna`, {}, 'tutor2')
+    await call('POST', '/mascotas/00000000-0000-4000-8000-000000000000/recordatorio-vacuna', {}, 'clinico')
+    await call('POST', `/mascotas/${michi.id}/accesos`, { pyme_id: vet, permiso: 'lectura', dias: 7 }, 'tutor')
+    await call('POST', `/mascotas/${michi.id}/recordatorio-vacuna`, {}, 'clinico')
+    await call('POST', `/mascotas/${luna}/recordatorio-vacuna`, {}, 'clinico')
+    await call('POST', `/mascotas/${luna}/recordatorio-vacuna`, {}, 'clinico')
+    await call.login('admin', 'admin@petsuite.cl')
+    await call('GET', '/admin/correos', undefined, 'admin', { comparar: lista => lista.filter(c => c.tipo === 'recordatorio_vacuna') })
+
     // Registros firmados por la clínica.
     await call('POST', `/mascotas/${luna}/registros`, { version: vistaClinica.version - 1, tipo: 'vacuna', fecha: '2026-10-01', titulo: 'Óctuple' }, 'clinico')
     await call('POST', `/mascotas/${luna}/registros`, { version: vistaClinica.version, tipo: 'vacuna', fecha: 'ayer', titulo: 'Óctuple' }, 'clinico')
     await call('POST', `/mascotas/${luna}/registros`, { version: vistaClinica.version, tipo: 'vacuna', fecha: '2026-10-01', titulo: 'Óctuple' }, 'tutor')
     const { data: r1 } = await call('POST', `/mascotas/${luna}/registros`, { version: vistaClinica.version, tipo: 'vacuna', fecha: '2026-10-01', titulo: 'Óctuple', proxima: '2027-10-01', notas: 'Sin reacción' }, 'clinico')
-    const { data: r2 } = await call('POST', `/mascotas/${luna}/registros`, { version: r1.version, tipo: 'atencion', fecha: '2026-10-02', titulo: 'Control de cadera' }, 'clinico')
+    // Peso: solo en atenciones, entre 0,05 y 200 kg.
+    await call('POST', `/mascotas/${luna}/registros`, { version: r1.version, tipo: 'vacuna', fecha: '2026-10-02', titulo: 'Leptospira', peso_kg: 30 }, 'clinico')
+    await call('POST', `/mascotas/${luna}/registros`, { version: r1.version, tipo: 'atencion', fecha: '2026-10-02', titulo: 'Control', peso_kg: 0 }, 'clinico')
+    await call('POST', `/mascotas/${luna}/registros`, { version: r1.version, tipo: 'atencion', fecha: '2026-10-02', titulo: 'Control', peso_kg: 'mucho' }, 'clinico')
+    const { data: r2 } = await call('POST', `/mascotas/${luna}/registros`, { version: r1.version, tipo: 'atencion', fecha: '2026-10-02', titulo: 'Control de cadera', peso_kg: 31.2 }, 'clinico')
+    const atencion = r2.datos_clinicos.atenciones.at(-1)
     const { data: r3 } = await call('POST', `/mascotas/${luna}/registros`, { version: r2.version, tipo: 'tratamiento', fecha: '2026-10-02', titulo: 'Antiinflamatorio 5 días', notas: 'Con comida' }, 'clinico')
     const vacuna = r3.datos_clinicos.vacunas.at(-1)
 
@@ -308,11 +325,51 @@ test('Ficha Única: mascotas, accesos clínicos, registros con autoría, medalla
 
     await call('PATCH', `/mascotas/${luna}/registros/${vacuna.id}`, { version: r3.version, fecha: '2026-10-01', titulo: 'Óctuple refuerzo' }, 'clinico')
     const { data: r5 } = await call('PATCH', `/mascotas/${luna}/registros/${vacuna.id}`, { version: r4.version, fecha: '2026-10-01', titulo: 'Óctuple refuerzo' }, 'clinico')
+    await call('PATCH', `/mascotas/${luna}/registros/${vacuna.id}`, { version: r5.version, fecha: '2026-10-01', titulo: 'Óctuple refuerzo', peso_kg: 10 }, 'clinico')
     await call('PATCH', `/mascotas/${luna}/registros/no-existe`, { version: r5.version, fecha: '2026-10-01', titulo: 'Nada' }, 'clinico')
     await call('PATCH', `/mascotas/${luna}/registros/propia-1`, { version: r5.version, fecha: '2026-10-01', titulo: 'Nada' }, 'clinico')
     await call('POST', `/mascotas/${luna}/registros/${vacuna.id}/anular`, { version: r5.version, motivo: 'no' }, 'clinico')
     const { data: r6 } = await call('POST', `/mascotas/${luna}/registros/${vacuna.id}/anular`, { version: r5.version, motivo: 'Registrada en la mascota equivocada' }, 'clinico')
     await call('PATCH', `/mascotas/${luna}/registros/${vacuna.id}`, { version: r6.version, fecha: '2026-10-01', titulo: 'Otra' }, 'clinico')
+    await call('PATCH', `/mascotas/${luna}/registros/${atencion.id}`, { version: r6.version, fecha: '2026-10-02', titulo: 'Control de cadera', peso_kg: 30.8 }, 'clinico')
+
+    // Certificados con QR: los emite la clínica con acceso de registro y la verificación pública es lista blanca.
+    await call('POST', `/mascotas/${luna}/certificados`, { tipo: 'vacunas' }, 'tutor')
+    await call('POST', `/mascotas/${michi.id}/certificados`, { tipo: 'salud' }, 'clinico')
+    await call('POST', `/mascotas/${luna}/certificados`, { tipo: 'otro' }, 'clinico')
+    await call('POST', `/mascotas/${luna}/certificados`, { tipo: 'salud', observaciones: 'x'.repeat(501) }, 'clinico')
+    const { data: cv } = await call('POST', `/mascotas/${luna}/certificados`, { tipo: 'vacunas' }, 'clinico')
+    const { data: cs } = await call('POST', `/mascotas/${luna}/certificados`, { tipo: 'salud', observaciones: 'Examen físico normal. Apta para viajar.' }, 'clinico')
+    await call('GET', `/mascotas/${luna}/certificados`, undefined, 'tutor')
+    await call('GET', `/mascotas/${luna}/certificados`, undefined, 'clinico')
+    await call('GET', `/mascotas/${luna}/certificados`, undefined, 'tutor2')
+    await call('GET', `/certificados/${cv.codigo}`)
+    await call('GET', '/certificados/corto')
+    await call('GET', '/certificados/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
+    await call('POST', `/mascotas/${luna}/certificados/${cs.id}/anular`, { motivo: 'no' }, 'clinico')
+    await call('POST', `/mascotas/${luna}/certificados/00000000-0000-4000-8000-000000000000/anular`, { motivo: 'Emitido por error' }, 'clinico')
+    await call('POST', `/mascotas/${luna}/certificados/${cs.id}/anular`, { motivo: 'Emitido por error' }, 'tutor')
+    await call('POST', `/mascotas/${luna}/certificados/${cs.id}/anular`, { motivo: 'Emitido por error' }, 'clinico')
+    await call('POST', `/mascotas/${luna}/certificados/${cs.id}/anular`, { motivo: 'Emitido por error' }, 'clinico')
+    await call('GET', `/certificados/${cs.codigo}`)
+
+    // Adjuntos: la clínica los suma a sus registros vigentes; los descargan el tutor y la clínica con acceso.
+    const adjunto = { nombre: 'C:\\examenes\\hemograma.pdf', mime: 'application/pdf', datos: PDF }
+    await call('POST', `/mascotas/${luna}/registros/${atencion.id}/adjuntos`, adjunto, 'tutor')
+    await call('POST', `/mascotas/${luna}/registros/${vacuna.id}/adjuntos`, adjunto, 'clinico')
+    await call('POST', `/mascotas/${luna}/registros/no-existe/adjuntos`, adjunto, 'clinico')
+    await call('POST', `/mascotas/${luna}/registros/propia-1/adjuntos`, adjunto, 'clinico')
+    await call('POST', `/mascotas/${luna}/registros/${atencion.id}/adjuntos`, { ...adjunto, mime: 'text/plain' }, 'clinico')
+    await call('POST', `/mascotas/${luna}/registros/${atencion.id}/adjuntos`, { ...adjunto, datos: Buffer.from('no es un pdf').toString('base64') }, 'clinico')
+    const { data: adj } = await call('POST', `/mascotas/${luna}/registros/${atencion.id}/adjuntos`, adjunto, 'clinico')
+    for (let i = 0; i < 4; i++) await call('POST', `/mascotas/${luna}/registros/${atencion.id}/adjuntos`, { ...adjunto, nombre: `informe-${i}.pdf` }, 'clinico')
+    await call('POST', `/mascotas/${luna}/registros/${atencion.id}/adjuntos`, adjunto, 'clinico')
+    await call('GET', `/mascotas/${luna}/adjuntos`, undefined, 'tutor')
+    await call('GET', `/mascotas/${luna}/adjuntos`, undefined, 'tutor2')
+    await call('GET', `/mascotas/${luna}/adjuntos/${adj.id}/archivo`, undefined, 'tutor')
+    await call('GET', `/mascotas/${luna}/adjuntos/${adj.id}/archivo`, undefined, 'clinico')
+    await call('GET', `/mascotas/${luna}/adjuntos/00000000-0000-4000-8000-000000000000/archivo`, undefined, 'tutor')
+    await call('GET', `/mascotas/${luna}/adjuntos/${adj.id}/archivo`, undefined, 'tutor2')
 
     await call('DELETE', `/mascotas/${luna}/accesos/${acceso.id}`, undefined, 'tutor')
     await call('DELETE', `/mascotas/${luna}/accesos/${acceso.id}`, undefined, 'tutor')
@@ -321,6 +378,11 @@ test('Ficha Única: mascotas, accesos clínicos, registros con autoría, medalla
     await call('GET', `/mascotas/${luna}/ficha`, undefined, 'clinico')
     await call('POST', `/mascotas/${luna}/registros`, { version: r6.version, tipo: 'atencion', fecha: '2026-10-05', titulo: 'Control' }, 'clinico')
     await call('GET', '/mascotas/accesibles', undefined, 'clinico')
+    // Con acceso de solo lectura, la clínica ve los certificados y adjuntos, pero no emite ni anula.
+    await call('GET', `/mascotas/${luna}/certificados`, undefined, 'clinico')
+    await call('GET', `/mascotas/${luna}/adjuntos`, undefined, 'clinico')
+    await call('POST', `/mascotas/${luna}/certificados`, { tipo: 'salud' }, 'clinico')
+    await call('POST', `/mascotas/${luna}/certificados/${cv.id}/anular`, { motivo: 'Emitido por error' }, 'clinico')
 
     // Fotos: el servidor revisa el archivo (tipo real, EXIF), solo el tutor dueño la asocia a su mascota y la foto
     // se ve en la ficha QR. Al quitarla, la foto subida se borra.
@@ -447,6 +509,18 @@ test('directorio y Pymes: perfil, consultas, catálogo, métricas, suscripción,
     await call('PATCH', `/pymes/${shop}/perfil`, cambios, 'tienda')
     await call('PATCH', `/pymes/${pelu}/perfil`, { ...cambios, nombre_comercial: 'Peluquería Canina Patagonia', comuna_id: 2 }, 'peluqueria')
     assert.ok(perfil)
+
+    // Cómo atiende: urgencias, domicilio y especies. Sin los campos se conservan; las especies se guardan sin
+    // repetir y en orden. El perfil público de la veterinaria muestra su equipo visible (lista blanca).
+    const vetPerfil = { ...cambios, nombre_comercial: 'Clínica Veterinaria Sur', foto_portada: '/img/vet-2.jpg' }
+    await call('PATCH', `/pymes/${vet}/perfil`, { ...vetPerfil, especies: ['dinosaurios'] }, 'veterinaria')
+    await call('PATCH', `/pymes/${vet}/perfil`, { ...vetPerfil, urgencias_24h: 'si' }, 'veterinaria')
+    await call('PATCH', `/pymes/${vet}/perfil`, { ...vetPerfil, urgencias_24h: true, a_domicilio: false, especies: ['gatos', 'perros', 'gatos', 'equinos'] }, 'veterinaria')
+    await call('PATCH', `/pymes/${vet}/perfil`, vetPerfil, 'veterinaria')
+    const { data: vetPublica } = await call('GET', `/pymes/${vet}`)
+    assert.deepEqual([vetPublica.urgencias_24h, vetPublica.a_domicilio, vetPublica.especies], [true, false, ['perros', 'gatos', 'equinos']])
+    assert.deepEqual(vetPublica.equipo.map(m => Object.keys(m).sort()), [['cargo', 'especialidad', 'nombre']])
+    await call('GET', '/pymes?rubro=veterinaria')
 
     // Consultas de clientes.
     await call('POST', `/pymes/${shop}/contactos`, { mensaje: '¿Tienen arnés talla S?', contacto: '' }, 'tienda')
@@ -873,6 +947,15 @@ test('suite: sucursales, equipo, publicidad, convenios y canjes, cobranza, cuent
     await call('PATCH', `/pymes/${shop}/equipo/${vendedor.id}`, { permisos: [], sucursal_id: null }, 'tienda')
     await call('PATCH', `/pymes/${shop}/equipo/${vendedor.id}`, { permisos: ['pacientes'], sucursal_id: null }, 'tienda')
     await call('PATCH', `/pymes/${shop}/equipo/${vendedor.id}`, { permisos: ['convenios', 'metricas'], sucursal_id: null }, 'tienda')
+    // Perfil público del integrante: solo el dueño, con cargo, y solo se ve con la cuenta activa.
+    await call('PUT', `/pymes/${shop}/equipo/${vendedor.id}/perfil-publico`, { visible: true, cargo: '' }, 'tienda')
+    await call('PUT', `/pymes/${shop}/equipo/${vendedor.id}/perfil-publico`, { visible: true, cargo: 'Vendedor', especialidad: 'x'.repeat(81) }, 'tienda')
+    await call('PUT', `/pymes/${shop}/equipo/no-existe/perfil-publico`, { visible: true, cargo: 'Vendedor' }, 'tienda')
+    await call('PUT', `/pymes/${shop}/equipo/${vendedor.id}/perfil-publico`, { visible: true, cargo: 'Vendedor' }, 'jefe')
+    await call('PUT', `/pymes/${vet}/equipo/${vendedor.id}/perfil-publico`, { visible: true, cargo: 'Vendedor' }, 'veterinaria')
+    await call('PUT', `/pymes/${shop}/equipo/${vendedor.id}/perfil-publico`, { visible: true, cargo: 'Vendedor', especialidad: 'Nutrición felina' }, 'tienda')
+    await call('GET', `/pymes/${shop}`)
+    await call('GET', `/pymes/${vet}`)
     await call('GET', `/pymes/${shop}/sucursales`, undefined, 'tienda')
     await call('DELETE', `/pymes/${shop}/sucursales/${valdivia.id}`, undefined, 'tienda')
     await call('GET', `/pymes/${shop}/equipo`, undefined, 'tienda')
@@ -883,6 +966,9 @@ test('suite: sucursales, equipo, publicidad, convenios y canjes, cobranza, cuent
     await call('POST', '/auth/restablecer', { token: invitacion, clave: 'vendedor123' })
     await call.login('vendedor', 'vendedor@petsuite.cl', 'vendedor123')
     await call('GET', '/pymes/mias', undefined, 'vendedor')
+    await call('GET', `/pymes/${shop}`)
+    await call('PUT', `/pymes/${shop}/equipo/${vendedor.id}/perfil-publico`, { visible: false, cargo: '' }, 'tienda')
+    await call('GET', `/pymes/${shop}`)
     await call('DELETE', `/pymes/${shop}/equipo/${vendedor.id}`, undefined, 'tienda')
     await call('DELETE', `/pymes/${shop}/equipo/${vendedor.id}`, undefined, 'tienda')
     await call('GET', '/pymes/mias', undefined, 'vendedor')
@@ -1077,6 +1163,91 @@ test('moderación ampliada: reportes de animales, negocios y mensajes, historial
     assert.ok(historial.length >= 4)
   })
   assert.ok(pasos > 60)
+})
+
+test('agenda de citas: turnos libres, reservas, confirmación, rechazo, cancelación y correos', async () => {
+  const pasos = await paridad(async (call, semilla) => {
+    const vet = idDe(semilla.pymes, 'nombre_comercial', 'Clínica Veterinaria Sur')
+    const shop = idDe(semilla.pymes, 'nombre_comercial', 'Huellitas Osorno')
+    const ficha = idDe(semilla.pymes, 'nombre_comercial', 'Forrajería Campo Verde')
+    const luna = idDe(semilla.mascotas, 'nombre', 'Luna')
+    await call.login('tutor', 'tutor@petsuite.cl')
+    await entrar(call, 'tutor2', 'veterinaria', 'clinico', 'jefe', 'tienda', 'admin')
+    const { data: { id: ajena } } = await call('POST', '/mascotas', { nombre: 'Pelusa', especie: 'gato' }, 'tutor2')
+    // Los turnos dependen de la hora en que corre cada backend: se comparan por forma.
+    const forma = a => ({ activa: a.activa, duracion: a.duracion, hay_turnos: a.turnos.length > 0 })
+    const perfil = { descripcion: 'Atención clínica.', comuna_id: 1, direccion: 'Bilbao 1200', telefono: '642300000', whatsapp: '', horario: { 'lun-vie': '09:00-19:00', sab: '10:00-14:00', dom: '' }, servicios: [], latitud: -40.57, longitud: -73.13 }
+    await call('PATCH', `/pymes/${vet}/perfil`, { ...perfil, nombre_comercial: 'Clínica Veterinaria Sur', foto_portada: '/img/vet-2.jpg', agenda_activa: 'si' }, 'veterinaria')
+    await call('PATCH', `/pymes/${vet}/perfil`, { ...perfil, nombre_comercial: 'Clínica Veterinaria Sur', foto_portada: '/img/vet-2.jpg', agenda_activa: false }, 'veterinaria')
+    await call('GET', `/pymes/${vet}/agenda`, undefined, null, { comparar: forma })
+    await call('PATCH', `/pymes/${vet}/perfil`, { ...perfil, nombre_comercial: 'Clínica Veterinaria Sur', foto_portada: '/img/vet-2.jpg', agenda_activa: true }, 'veterinaria')
+    // Una tienda no atiende con hora aunque lo pida.
+    await call('PATCH', `/pymes/${shop}/perfil`, { ...perfil, nombre_comercial: 'Huellitas Osorno', foto_portada: '/img/collares.jpg', agenda_activa: true }, 'tienda')
+    await call('GET', `/pymes/${shop}/agenda`, undefined, null, { comparar: forma })
+    await call('GET', `/pymes/${ficha}/agenda`)
+    await call('GET', `/pymes/${crypto.randomUUID()}/agenda`)
+    const { data: agenda } = await call('GET', `/pymes/${vet}/agenda`, undefined, null, { comparar: forma })
+    assert.ok(agenda.turnos.length > 10)
+    const [t1, t2, t3, t4] = agenda.turnos.slice(-4)
+
+    // Reservas rechazadas.
+    const pedir = (body, quien = 'tutor') => call('POST', '/citas', { pyme_id: vet, mascota_id: luna, inicio: t1, motivo: 'Control anual', ...body }, quien)
+    await pedir({}, null)
+    await pedir({}, 'veterinaria')
+    await pedir({ motivo: 'x' })
+    await pedir({ inicio: 'mañana' })
+    await pedir({ pyme_id: crypto.randomUUID() })
+    await pedir({ pyme_id: ficha })
+    await pedir({ mascota_id: crypto.randomUUID() })
+    await pedir({ mascota_id: ajena })
+    await pedir({ pyme_id: shop })
+    await pedir({ inicio: '2020-01-01T13:00:00.000Z' })
+
+    // Tres horas activas como máximo con el mismo negocio; un turno tomado deja de ofrecerse.
+    const { data: c1 } = await pedir({})
+    await pedir({})
+    const { data: c2 } = await pedir({ inicio: t2, motivo: 'Vacuna' })
+    const { data: c3 } = await pedir({ inicio: t3, motivo: 'Baño medicado' })
+    await pedir({ inicio: t4 })
+    const { data: libres } = await call('GET', `/pymes/${vet}/agenda`, undefined, null, { comparar: forma })
+    assert.ok(![t1, t2, t3].some(t => libres.turnos.includes(t)))
+
+    // Quién ve las citas.
+    await call('GET', '/citas', undefined, 'tutor')
+    await call('GET', '/citas', undefined, 'tutor2')
+    await call('GET', '/citas', undefined, 'veterinaria')
+    await call('GET', `/pymes/${vet}/citas`, undefined, 'veterinaria')
+    await call('GET', `/pymes/${vet}/citas`, undefined, 'clinico')
+    await call('GET', `/pymes/${vet}/citas`, undefined, 'jefe')
+    await call('GET', `/pymes/${vet}/citas`, undefined, 'tutor')
+    await call('GET', `/pymes/${crypto.randomUUID()}/citas`, undefined, 'veterinaria')
+
+    // Confirmar y rechazar: solo el negocio.
+    await call('POST', `/citas/${c1.id}/confirmar`, undefined, 'tutor')
+    await call('POST', `/citas/${c1.id}/confirmar`, undefined, 'jefe')
+    await call('POST', `/citas/${crypto.randomUUID()}/confirmar`, undefined, 'veterinaria')
+    await call('POST', `/citas/${c1.id}/confirmar`, undefined, 'veterinaria')
+    await call('POST', `/citas/${c1.id}/confirmar`, undefined, 'veterinaria')
+    await call('POST', `/citas/${c2.id}/rechazar`, { motivo: 'no' }, 'clinico')
+    await call('POST', `/citas/${c2.id}/rechazar`, { motivo: 'Ese día no hay veterinario' }, 'tutor')
+    await call('POST', `/citas/${c2.id}/rechazar`, { motivo: 'Ese día no hay veterinario' }, 'clinico')
+    await call('POST', `/citas/${c2.id}/rechazar`, { motivo: 'Ese día no hay veterinario' }, 'clinico')
+    await call('POST', `/citas/${c2.id}/confirmar`, undefined, 'veterinaria')
+
+    // Cancelar: cualquiera de los dos lados, una sola vez.
+    await call('POST', `/citas/${c1.id}/cancelar`, { motivo: 'x'.repeat(201) }, 'tutor')
+    await call('POST', `/citas/${c1.id}/cancelar`, undefined, 'tutor2')
+    await call('POST', `/citas/${c1.id}/cancelar`, undefined, 'tutor')
+    await call('POST', `/citas/${c1.id}/cancelar`, undefined, 'tutor')
+    await call('POST', `/citas/${c3.id}/cancelar`, { motivo: 'Cerramos por inventario' }, 'veterinaria')
+    // Con los turnos liberados, el mismo horario se puede volver a pedir.
+    await pedir({ inicio: t1, motivo: 'Control anual otra vez' })
+    await call('GET', '/citas', undefined, 'tutor')
+    await call('GET', `/pymes/${vet}/citas`, undefined, 'veterinaria')
+    await call('GET', '/admin/correos', undefined, 'admin', { comparar: cs => cs.filter(c => c.tipo === 'cita') })
+    await call('GET', '/privacidad/mis-datos', undefined, 'tutor', { comparar: d => d.citas })
+  })
+  assert.ok(pasos > 50)
 })
 
 test('cobertura: cada ruta del API se compara con el mock', async () => {

@@ -43,10 +43,11 @@ export async function filas(db) {
     ['escaneos', db.escaneos.map(({ id: _, ...e }) => e)],
     ['mensajes_qr', db.mensajes],
     // Las fichas públicas del mock tienen dueño y RUT vacíos; en la base son null.
-    ['pymes', db.pymes.map(p => ({ ...p, propietario_id: p.propietario_id || null, rut_empresa: p.rut_empresa || null }))],
+    // Cómo atiende y el equipo visible (migración 016): sin datos, sin marcar y oculto.
+    ['pymes', db.pymes.map(p => ({ ...p, propietario_id: p.propietario_id || null, rut_empresa: p.rut_empresa || null, urgencias_24h: !!p.urgencias_24h, a_domicilio: !!p.a_domicilio, especies: p.especies ?? [], agenda_activa: !!p.agenda_activa }))],
     ['accesos', db.accesos],
     ['sucursales', db.sucursales],
-    ['miembros', db.miembros],
+    ['miembros', db.miembros.map(m => ({ ...m, perfil_publico: !!m.perfil_publico, cargo: m.cargo ?? null, especialidad: m.especialidad ?? null }))],
     ['contactos_pymes', db.contactos_pymes],
     ['items_catalogo', db.catalogo.map(({ oferta, ...i }) => ({ ...i, oferta_precio_clp: oferta?.precio_clp ?? null, oferta_desde: oferta?.desde ?? null, oferta_hasta: oferta?.hasta ?? null }))],
     ['eventos_pyme', db.eventos.map(({ id: _, ...e }) => e)],
@@ -74,6 +75,9 @@ export async function filas(db) {
     ['conversaciones', db.conversaciones ?? []],
     ['mensajes_chat', db.mensajes_chat ?? []],
     // El mock guarda el enlace de quien encontró la mascota tal cual; la base, su SHA-256.
+    ['adjuntos_clinicos', (db.adjuntos_clinicos ?? []).map(a => ({ ...a, datos: a.datos ? Buffer.from(a.datos, 'base64') : Buffer.alloc(1) }))],
+    ['certificados', (db.certificados ?? []).map(c => ({ ...c, contenido: JSON.stringify(c.contenido) }))],
+    ['citas', db.citas ?? []],
     ['secretos_chat', (db.secretos_chat ?? []).map(({ secreto, ...s }) => ({ ...s, secreto_hash: createHash('sha256').update(secreto).digest() }))],
   ]
 }

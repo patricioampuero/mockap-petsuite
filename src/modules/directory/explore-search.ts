@@ -1,9 +1,28 @@
 // Búsqueda de Explorar. Corre en el navegador sobre los negocios que entrega GET /pymes: no busca en el
 // catálogo de cada negocio (eso necesita la búsqueda pública del API, FE-15). Sin tildes, sin mayúsculas y
 // con sinónimos frecuentes. El orden normal es igual para todos: el plan solo decide el bloque «Patrocinado».
+// Sin importaciones en tiempo de ejecución: las pruebas lo cargan con Node sin empaquetar.
 import type { PymeResumen } from '../../shared/api'
 
 export const rubroLabel: Record<string, string> = { veterinaria: 'Veterinaria', tienda: 'Tienda', peluqueria: 'Peluquería', otro: 'Servicio Pet-Care' }
+
+// Especies que atiende un negocio. Las validaciones están en src/shared/atencion.ts, que reutiliza esta lista.
+export const ESPECIES = [
+  { id: 'perros', label: 'Perros' },
+  { id: 'gatos', label: 'Gatos' },
+  { id: 'exoticos', label: 'Exóticos' },
+  { id: 'aves', label: 'Aves' },
+  { id: 'roedores', label: 'Conejos y roedores' },
+  { id: 'equinos', label: 'Caballos' },
+  { id: 'granja', label: 'Animales de granja' },
+] as const
+export type Especie = (typeof ESPECIES)[number]['id']
+export const especieLabel = Object.fromEntries(ESPECIES.map(e => [e.id, e.label])) as Record<Especie, string>
+
+/** Palabras que Explorar suma a la búsqueda de un negocio, para que «urgencia», «domicilio» o «exóticos» lo encuentren. */
+export function palabrasAtencion(p: { urgencias_24h?: boolean; a_domicilio?: boolean; especies?: string[] }) {
+  return [p.urgencias_24h ? 'Urgencias 24 horas' : '', p.a_domicilio ? 'Atención a domicilio' : '', ...(p.especies ?? []).map(e => especieLabel[e as Especie] ?? '')].filter(Boolean)
+}
 
 // Accesos directos de la landing y de Explorar. Cada uno filtra por rubro, por palabra clave o por ofertas.
 export type Categoria = { id: string; label: string; rubro?: string; q?: string; ofertas?: boolean }
@@ -48,7 +67,7 @@ export function terminos(consulta: string): string[][] {
 
 const campos = (p: PymeResumen) => ({
   nombre: normalizar(p.nombre_comercial),
-  servicios: normalizar([rubroLabel[p.rubro] ?? p.rubro, ...(p.servicios ?? []), ...(p.sucursales ?? []).flatMap(s => s.servicios)].join(' ')),
+  servicios: normalizar([rubroLabel[p.rubro] ?? p.rubro, ...(p.servicios ?? []), ...palabrasAtencion(p), ...(p.sucursales ?? []).flatMap(s => s.servicios)].join(' ')),
   resto: normalizar([p.descripcion, p.comuna, p.direccion, ...(p.sucursales ?? []).flatMap(s => [s.nombre, s.comuna, s.descripcion]), ...(p.cupones ?? []).flatMap(c => [c.titulo, c.ong])].filter(Boolean).join(' ')),
 })
 
@@ -77,14 +96,15 @@ export function coincidencia(p: PymeResumen, consulta: string): string | null {
   const pendientes = t.filter(grupo => !grupo.some(s => titulo.includes(s)))
   if (!pendientes.length) return null
   const fuentes = [
-    ...(p.servicios ?? []).map(texto => ({ texto, donde: '' })),
+    ...[...(p.servicios ?? []), ...palabrasAtencion(p)].map(texto => ({ texto, donde: '' })),
     ...(p.sucursales ?? []).flatMap(s => s.servicios.filter(x => !(p.servicios ?? []).includes(x)).map(texto => ({ texto, donde: s.nombre }))),
   ]
   const f = fuentes.find(x => pendientes.some(grupo => grupo.some(s => normalizar(x.texto).includes(s))))
   return f ? (f.donde ? `${f.texto} (${f.donde})` : f.texto) : null
 }
 
-export type Filtros = { q: string; comuna: string; rubro: string; ofertas: boolean }
+// urgencias, domicilio y especie son opcionales: los accesos y enlaces antiguos siguen funcionando sin ellos.
+export type Filtros = { q: string; comuna: string; rubro: string; ofertas: boolean; urgencias?: boolean; domicilio?: boolean; especie?: string }
 
 /**
  * Resultados en orden normal: coincidencia, luego los validados antes que las fichas con información pública,
@@ -92,7 +112,8 @@ export type Filtros = { q: string; comuna: string; rubro: string; ofertas: boole
  */
 export function buscar(pymes: PymeResumen[], f: Filtros): PymeResumen[] {
   return pymes
-    .filter(p => (!f.rubro || p.rubro === f.rubro) && (!f.comuna || p.comuna === f.comuna || !!p.sucursales?.some(s => s.comuna === f.comuna)) && (!f.ofertas || !!p.ofertas || !!p.cupones?.length))
+    .filter(p => (!f.rubro || p.rubro === f.rubro) && (!f.comuna || p.comuna === f.comuna || !!p.sucursales?.some(s => s.comuna === f.comuna)) && (!f.ofertas || !!p.ofertas || !!p.cupones?.length)
+      && (!f.urgencias || !!p.urgencias_24h) && (!f.domicilio || !!p.a_domicilio) && (!f.especie || !!p.especies?.includes(f.especie)))
     .map(p => ({ p, n: puntaje(p, f.q) }))
     .filter(r => r.n > 0)
     .sort((a, b) => b.n - a.n || Number(!!a.p.sin_reclamar) - Number(!!b.p.sin_reclamar) || a.p.nombre_comercial.localeCompare(b.p.nombre_comercial, 'es'))
@@ -107,7 +128,7 @@ export const nivelPin = (p: Pick<PymeResumen, 'destacado'>) => p.destacado === 2
 
 export function filtrosDesdeHash(hash: string): Filtros {
   const qs = new URLSearchParams(hash.split('?')[1] ?? '')
-  return { q: qs.get('q') ?? '', comuna: qs.get('comuna') ?? '', rubro: qs.get('rubro') ?? '', ofertas: qs.get('ofertas') === '1' }
+  return { q: qs.get('q') ?? '', comuna: qs.get('comuna') ?? '', rubro: qs.get('rubro') ?? '', ofertas: qs.get('ofertas') === '1', urgencias: qs.get('urgencias') === '1', domicilio: qs.get('domicilio') === '1', especie: qs.get('especie') ?? '' }
 }
 
 export function hashExplorar(f: Partial<Filtros>): string {
@@ -116,6 +137,9 @@ export function hashExplorar(f: Partial<Filtros>): string {
   if (f.comuna) qs.set('comuna', f.comuna)
   if (f.rubro) qs.set('rubro', f.rubro)
   if (f.ofertas) qs.set('ofertas', '1')
+  if (f.urgencias) qs.set('urgencias', '1')
+  if (f.domicilio) qs.set('domicilio', '1')
+  if (f.especie) qs.set('especie', f.especie)
   const s = qs.toString()
   return `#explorar${s ? `?${s}` : ''}`
 }

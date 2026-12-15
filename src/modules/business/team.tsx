@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CirclePlus, MapPin, Pencil, Trash2, UserPlus, X } from 'lucide-react'
+import { CirclePlus, Eye, MapPin, Pencil, Trash2, UserPlus, X } from 'lucide-react'
+import { CARGO_POR_DEFECTO, perfilPublicoMiembroSchema } from '../../shared/atencion'
 import { api, errorText, fechaLarga, type Comuna } from '../../shared/api'
 import { Loading } from '../../shared/media'
 import type { MiPyme } from './business'
@@ -9,7 +10,7 @@ import { EmptyState, ErrorState, LoadingState, PermissionState } from '../../sha
 import { useModalFocus } from '../../shared/accessibility'
 
 type Sucursal = { id: string; nombre: string; comuna_id: number; comuna: string; direccion: string | null; telefono: string | null; whatsapp: string | null; horario: Record<string, string>; latitud: string | null; longitud: string | null; descripcion: string | null; servicios: string[]; equipo: string[] }
-type Integrante = { id: string; rol: RolEquipo; permisos: ModuloPyme[]; sucursal_id: string | null; sucursal: string; nombre: string; correo: string; estado: string; creado_en: string }
+type Integrante = { id: string; rol: RolEquipo; permisos: ModuloPyme[]; sucursal_id: string | null; sucursal: string; nombre: string; correo: string; estado: string; creado_en: string; perfil_publico: boolean; cargo: string | null; especialidad: string | null }
 
 const diaLabel: Record<string, string> = { 'lun-vie': 'Lun a vie', sab: 'Sábado', dom: 'Domingo' }
 
@@ -66,6 +67,7 @@ export function Team({ pyme, onChange }: { pyme: MiPyme; onChange: () => Promise
   const [rows, setRows] = useState<Integrante[] | null>(null)
   const [sucursales, setSucursales] = useState<Sucursal[]>([])
   const [editing, setEditing] = useState<Integrante | 'new' | null>(null)
+  const [publico, setPublico] = useState<Integrante | null>(null)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const load = useCallback(() => Promise.all([api<Integrante[]>(`/pymes/${pyme.id}/equipo`), api<Sucursal[]>(`/pymes/${pyme.id}/sucursales`)]).then(([e, s]) => { setRows(e); setSucursales(s) }).catch(e => setError(errorText(e))), [pyme.id])
@@ -77,10 +79,31 @@ export function Team({ pyme, onChange }: { pyme: MiPyme; onChange: () => Promise
      {notice && <p className="save-message" role="status">{notice}</p>}{error && !rows && <ErrorState message={error} onRetry={() => void load()} />}{error && rows && <p className="form-error" role="alert">{error}</p>}{!rows && !error && <LoadingState label="Cargando equipo" />}
     <div className="admin-table-card user-table polished-user-table suite-table"><div className="user-table-head"><span>INTEGRANTE</span><span>ROL</span><span>LOCAL</span><span>ACCIÓN</span></div>
       <div className="user-row"><div className="avatar">TÚ</div><div className="user-identity"><strong>Dueño o administrador</strong><small>Todos los módulos salvo Pacientes, que es del personal clínico.</small></div><span className="user-role">Dueño</span><span className="user-role">Toda la empresa</span><span /></div>
-      {rows?.map(m => <div className="user-row" key={m.id}><div className="avatar">{m.nombre.slice(0, 2).toUpperCase()}</div><div className="user-identity"><strong>{m.nombre}</strong><small>{m.correo} · desde {fechaLarga(m.creado_en)}</small><div className="chip-row">{m.permisos.map(p => <span key={p} className="chip">{moduloLabel[p]}</span>)}</div></div><span className="user-role">{m.rol === 'clinico' ? 'Clínico' : 'Jefe de local'}</span><span className="user-role">{m.sucursal}</span><div><button className="secondary" onClick={() => { setNotice(''); setEditing(m) }}>Permisos</button><button className="text-button danger-text" onClick={() => remove(m)}>Retirar</button></div></div>)}
+      {rows?.map(m => <div className="user-row" key={m.id}><div className="avatar">{m.nombre.slice(0, 2).toUpperCase()}</div><div className="user-identity"><strong>{m.nombre}</strong><small>{m.correo} · desde {fechaLarga(m.creado_en)}</small><div className="chip-row">{m.permisos.map(p => <span key={p} className="chip">{moduloLabel[p]}</span>)}{m.perfil_publico && <span className="chip chip-ok"><Eye size={12} aria-hidden="true" /> En el perfil: {m.cargo}</span>}</div></div><span className="user-role">{m.rol === 'clinico' ? 'Clínico' : 'Jefe de local'}</span><span className="user-role">{m.sucursal}</span><div><button className="secondary" onClick={() => { setNotice(''); setEditing(m) }}>Permisos</button><button className="secondary" onClick={() => { setNotice(''); setPublico(m) }}>Perfil público</button><button className="text-button danger-text" onClick={() => remove(m)}>Retirar</button></div></div>)}
        {rows && rows.length === 0 && <EmptyState title="Aún no hay integrantes" description="Puedes invitar a un jefe de local o personal clínico según tu plan." action={max === 0 ? 'Actualizar' : 'Agregar integrante'} onAction={() => max === 0 ? void load() : setEditing('new')} />}</div>
     {editing && <MemberModal pyme={pyme} member={editing === 'new' ? null : editing} sucursales={sucursales} onClose={() => setEditing(null)} onSaved={async msg => { setEditing(null); setNotice(msg); await load(); await onChange() }} />}
+    {publico && <PublicMemberModal pyme={pyme} member={publico} onClose={() => setPublico(null)} onSaved={async msg => { setPublico(null); setNotice(msg); await load() }} />}
   </section>
+}
+
+// Qué ve el público del integrante: solo nombre, cargo y especialidad (src/shared/atencion.ts). Nunca su correo.
+function PublicMemberModal({ pyme, member, onClose, onSaved }: { pyme: MiPyme; member: Integrante; onClose: () => void; onSaved: (msg: string) => Promise<void> }) {
+  useModalFocus(onClose, 'input')
+  const [form, setForm] = useState({ visible: member.perfil_publico, cargo: member.cargo ?? CARGO_POR_DEFECTO[member.rol], especialidad: member.especialidad ?? '' })
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    const r = perfilPublicoMiembroSchema.safeParse(form)
+    if (!r.success) { setError(r.error.issues[0]?.message ?? 'Revisa los datos'); return }
+    setBusy(true); setError('')
+    try { await api(`/pymes/${pyme.id}/equipo/${member.id}/perfil-publico`, { method: 'PUT', body: r.data }); await onSaved(r.data.visible ? `${member.nombre} aparece en tu perfil público.` : `${member.nombre} ya no aparece en tu perfil público.`) } catch (e) { setError(errorText(e)); setBusy(false) }
+  }
+  return <div className="modal-backdrop"><form className="modal" onSubmit={submit} noValidate><button type="button" className="close" aria-label="Cerrar" onClick={onClose}><X size={20} /></button><p className="eyebrow">PERFIL PÚBLICO</p><h2>{member.nombre}</h2>
+    <p className="muted">En tu perfil de Explorar se verán solo su nombre, cargo y especialidad. Su correo y sus permisos nunca se muestran. Avísale antes de publicarlo.</p>
+    <label className="check-row"><input type="checkbox" checked={form.visible} onChange={e => setForm({ ...form, visible: e.target.checked })} /> Mostrar en el perfil público</label>
+    <div className="form-grid"><label>Cargo<input maxLength={60} value={form.cargo} onChange={e => setForm({ ...form, cargo: e.target.value })} placeholder="Médico veterinario" /></label><label>Especialidad (opcional)<input maxLength={80} value={form.especialidad} onChange={e => setForm({ ...form, especialidad: e.target.value })} placeholder="Dermatología, felinos, exóticos…" /></label></div>
+    {error && <div className="form-error" role="alert">{error}</div>}<div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>Cancelar</button><button className="primary" disabled={busy}>{busy ? 'Guardando...' : 'Guardar'}</button></div></form></div>
 }
 
 function MemberModal({ pyme, member, sucursales, onClose, onSaved }: { pyme: MiPyme; member: Integrante | null; sucursales: Sucursal[]; onClose: () => void; onSaved: (msg: string) => Promise<void> }) {

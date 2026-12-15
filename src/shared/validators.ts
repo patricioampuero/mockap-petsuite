@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { atencionSchema } from './atencion'
 
 export const loginSchema = z.object({
   email: z.email('Ingresa un correo válido'),
@@ -97,6 +98,7 @@ export const businessProfileSchema = z.object({
   servicios: z.array(z.string().trim().min(2, 'Cada servicio debe tener al menos 2 caracteres').max(40, 'Cada servicio admite hasta 40 caracteres')).max(12, 'Puedes destacar hasta 12 servicios').default([]),
   latitud: z.number().min(-90).max(90).nullable(),
   longitud: z.number().min(-180).max(180).nullable(),
+  ...atencionSchema,
   // Una foto de muestra o una subida por el negocio (/api/v1/imagenes/<id> en el API; data: URL en la demo).
   foto_portada: z.union([
     z.enum(['/img/vet-2.jpg', '/img/collares.jpg', '/img/groomer-2.jpg', '/img/accesorios.jpg']),

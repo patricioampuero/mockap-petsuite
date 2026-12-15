@@ -92,3 +92,45 @@ export const directionsUrl = (lat: string | null | undefined, lng: string | null
   }
   return direccion?.trim() ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${direccion.trim()}, Chile`)}` : null
 }
+
+// ---------- Agenda de citas ----------
+/** Instante (ms UTC) de una hora local de Chile; minute puede pasar de 1440 (un horario que cruza medianoche). */
+export function chileAUtc(year: number, month: number, day: number, minute: number) {
+  const objetivo = Date.UTC(year, month - 1, day, 0, minute)
+  let t = objetivo
+  // Dos ajustes bastan: el desfase de Chile cambia como mucho una vez entre la hora supuesta y la real.
+  for (let i = 0; i < 2; i++) {
+    const p = chileParts(new Date(t))
+    t += objetivo - Date.UTC(p.year, p.month - 1, p.day, 0, p.minute)
+  }
+  return t
+}
+
+export type OpcionesTurnos = { dias?: number; duracion?: number; anticipacionMin?: number; ocupados?: Set<string> }
+
+/**
+ * Turnos libres según el horario semanal del negocio, en hora de Chile: bloques de duracion minutos dentro de cada
+ * tramo, desde dentro de anticipacionMin minutos y durante dias días. Devuelve instantes ISO (UTC), sin los ocupados.
+ */
+export function turnosDisponibles(horario: Record<string, string> | null | undefined, ahora: Date, { dias = 14, duracion = 30, anticipacionMin = 60, ocupados = new Set<string>() }: OpcionesTurnos = {}) {
+  const hoy = chileParts(ahora), desde = ahora.getTime() + anticipacionMin * 60_000
+  const turnos: string[] = []
+  for (let d = 0; d < dias; d++) {
+    const f = dateOffset(hoy.year, hoy.month, hoy.day, d)
+    for (const tramo of timeRanges(scheduleForDay(horario || {}, f.weekday))) {
+      for (let m = tramo.start; m + duracion <= tramo.end; m += duracion) {
+        const t = chileAUtc(f.year, f.month, f.day, m)
+        const iso = new Date(t).toISOString()
+        if (t >= desde && !ocupados.has(iso)) turnos.push(iso)
+      }
+    }
+  }
+  return turnos
+}
+
+/** Fecha (aaaa-mm-dd) y hora (hh:mm) de Chile de un instante, para agrupar y mostrar los turnos. */
+export function enChile(iso: string) {
+  const p = chileParts(new Date(iso))
+  const dos = (n: number) => String(n).padStart(2, '0')
+  return { fecha: `${p.year}-${dos(p.month)}-${dos(p.day)}`, hora: `${dos(Math.floor(p.minute / 60))}:${dos(p.minute % 60)}`, diaSemana: weekDays[p.weekday] }
+}
