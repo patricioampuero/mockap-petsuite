@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertCircle, ArrowRight, CalendarDays, Check, ChevronRight, CirclePlus, Compass, Copy, Download, HeartHandshake, Megaphone, MessageCircle, MessagesSquare, PawPrint, Pencil, Printer, QrCode, Scissors, ShieldCheck, ShoppingBag, Stethoscope, Tag, TriangleAlert, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, Check, ChevronRight, CirclePlus, Compass, Copy, Download, HeartHandshake, Megaphone, MessageCircle, MessagesSquare, PawPrint, Pencil, Printer, QrCode, Scissors, ShieldCheck, ShoppingBag, Stethoscope, Tag, TriangleAlert, X } from 'lucide-react'
 import QRCode from 'qrcode'
 import { LogoMark, Photo } from '../../shared/media'
 import { FotoEditable } from '../../shared/foto-editable'
@@ -402,6 +402,9 @@ function QrModal({ pet, onClose, onChanged }: { pet: Mascota; onClose: () => voi
     </>}
     {error && token && <p className="form-error" role="alert">{error}</p>}
     {error && !token && <p className="form-error" role="alert">{error}</p>}
+    <div className="modal-actions qr-back-action">
+      <button type="button" className="secondary full" onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /> Volver</button>
+    </div>
   </div></div>{src && token && createPortal(<div className="qr-print-page" aria-hidden="true"><div className="qr-print-medal"><strong>{pet.nombre}</strong><img src={src} alt="" /><span>Escanéame si me encuentras</span></div></div>, document.body)}</>
 }
 
