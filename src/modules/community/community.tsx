@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import QRCode from 'qrcode'
-import { Bookmark, BookmarkCheck, CalendarDays, Check, CirclePlus, Heart, MapPin, MessageCircle, PawPrint, Pencil, Printer, Search, ThumbsUp, Trash2, TriangleAlert, Users, X } from 'lucide-react'
+import { Bookmark, BookmarkCheck, CalendarDays, Camera, Check, CirclePlus, Heart, MapPin, MessageCircle, PawPrint, Pencil, Printer, Search, ThumbsUp, Trash2, TriangleAlert, Users, X } from 'lucide-react'
 import { api, errorText, fechaCorta, getSession, hoy, iniciales, type Comuna, type Mascota } from '../../shared/api'
 import { assetUrl, Photo } from '../../shared/media'
 import { FotoOpcional } from '../../shared/foto-editable'
@@ -11,8 +11,9 @@ import { BannerStrip } from '../promotions/promotions'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/feedback'
 import { useModalFocus } from '../../shared/accessibility'
 import { ShareButton } from '../../shared/share'
+import { TIPOS_LIBRES, validarContenidoMuro, type TipoMuro } from '../../shared/muro'
 
-export type Tipo = 'extravio' | 'encuentro' | 'recomendacion' | 'alerta' | 'evento' | 'adopcion'
+export type Tipo = TipoMuro
 type Comentario = { id: string; autor: string; autor_foto_url: string | null; texto: string; es_mio: boolean; editado: boolean }
 type Post = {
   id: string; tipo: Tipo; texto: string; creado_en: string; editado: boolean; autor: string; autor_foto_url: string | null; es_mio: boolean; comuna_id: number
@@ -24,14 +25,20 @@ type LostPosterPet = Pick<Mascota, 'id' | 'nombre' | 'foto_url' | 'token_activo'
 type Reportable = ReportTarget
 type Filtro = 'Todos' | Tipo | 'Guardadas'
 
-const tipoLabel: Record<Tipo, string> = { extravio: 'Extravío', encuentro: 'Encuentro', recomendacion: 'Recomendación', alerta: 'Alerta de salud', evento: 'Evento o campaña', adopcion: 'Adopción' }
-const tipoClass: Record<Tipo, string> = { extravio: 'lost', encuentro: 'found', recomendacion: 'recommendation', alerta: 'alert', evento: 'event', adopcion: 'adoption' }
-const tiposTutor: Tipo[] = ['recomendacion', 'extravio', 'encuentro', 'alerta', 'evento']
+const tipoLabel: Record<Tipo, string> = { extravio: 'Extravío', encuentro: 'Encuentro', recomendacion: 'Recomendación', alerta: 'Alerta de salud', evento: 'Evento o campaña', adopcion: 'Adopción', pregunta: 'Pregunta a la comunidad', donacion: 'Donación o ayuda', hogar_temporal: 'Hogar temporal', jornada_solidaria: 'Jornada solidaria', momentos: 'Momentos con mi mascota', general: 'Publicación general' }
+const tipoClass: Record<Tipo, string> = { extravio: 'lost', encuentro: 'found', recomendacion: 'recommendation', alerta: 'alert', evento: 'event', adopcion: 'adoption', pregunta: 'general', donacion: 'general', hogar_temporal: 'general', jornada_solidaria: 'general', momentos: 'general', general: 'general' }
+const tiposTutor: Tipo[] = ['general', 'momentos', 'pregunta', 'donacion', 'hogar_temporal', 'jornada_solidaria', 'recomendacion', 'extravio', 'encuentro', 'alerta', 'evento']
 const ayuda: Partial<Record<Tipo, string>> = {
   extravio: 'Indica un sector o una referencia, nunca tu dirección exacta. Si eliges tu mascota, se agrega su foto.',
   encuentro: 'Describe al animal y dónde lo viste. No publiques datos de contacto: los vecinos te escriben por comentarios.',
   alerta: 'Describe el riesgo (cebos, animales agresivos, brotes) y el sector para que otros tutores tomen precauciones.',
   evento: 'Operativos de vacunación, esterilización o ferias de adopción. Indica la fecha y el lugar.',
+  general: 'Comparte lo que pasa en tu comunidad: una foto, una descripción o ambas.',
+  momentos: 'Comparte una foto de tu mascota, una anécdota o ambas.',
+  pregunta: 'Pregunta a otros tutores de tu comuna. Puedes publicar una foto, una descripción o ambas.',
+  donacion: 'Ofrece o solicita ayuda para las mascotas de tu comunidad.',
+  hogar_temporal: 'Busca u ofrece un hogar temporal para un animal.',
+  jornada_solidaria: 'Coordina apoyo y voluntariado con otras personas de tu comuna.',
 }
 
 const ago = (iso: string) => {
@@ -53,7 +60,7 @@ export function CommunityView({ onAdoption, onPyme, initialType }: { onAdoption?
   const [query, setQuery] = useState('')
   const [orden, setOrden] = useState<'recientes' | 'apoyadas'>('recientes')
   const [composer, setComposer] = useState<Post | 'new' | null>(initialType ? 'new' : null)
-  const [newType, setNewType] = useState<Tipo>(initialType ?? 'recomendacion')
+  const [newType, setNewType] = useState<Tipo>(initialType ?? 'general')
   const [reporting, setReporting] = useState<Reportable | null>(null)
   const [poster, setPoster] = useState<{ post: Post; petId?: string } | null>(null)
   const [commenting, setCommenting] = useState<string | null>(null)
@@ -76,7 +83,7 @@ export function CommunityView({ onAdoption, onPyme, initialType }: { onAdoption?
   const own = comuna === session?.comunaId
   const comunaName = comunas.find(c => c.id === comuna)?.nombre || ''
   const remove = (p: Post) => { if (window.confirm('¿Eliminar esta publicación? No se puede deshacer.')) void act(() => api(`/muro/${p.id}`, { method: 'DELETE' })) }
-  const openComposer = (tipo: Tipo = 'recomendacion') => { setNewType(tipo); setComposer('new') }
+  const openComposer = (tipo: Tipo = 'general') => { setNewType(tipo); setComposer('new') }
   // La columna lateral resume lo que ya se cargó del muro: no consulta datos adicionales.
   const all = posts || []
   const alertas = all.filter(p => p.urgente && !p.resuelto).slice(0, 4)
@@ -88,11 +95,11 @@ export function CommunityView({ onAdoption, onPyme, initialType }: { onAdoption?
     <BannerStrip ubicacion="muro" onPyme={onPyme} />
     <div className="feed-layout"><div className="feed-main">
     <div className="feed-composer">
-      <div className="feed-composer-row"><Photo src={session?.fotoUrl} nombre={session?.nombre || 'Tú'} className="post-avatar" /><button type="button" className="feed-composer-input" onClick={() => openComposer()}>¿Qué está pasando con tu mascota{session?.nombre ? `, ${session.nombre.split(' ')[0]}` : ''}?</button></div>
-      <div className="feed-composer-types">{([['extravio', PawPrint], ['alerta', TriangleAlert], ['evento', CalendarDays], ['recomendacion', ThumbsUp]] as const).map(([tipo, Icon]) => <button key={tipo} type="button" className={`feed-type ${tipoClass[tipo]}`} onClick={() => openComposer(tipo)}><Icon size={16} aria-hidden="true" /> {tipoLabel[tipo]}</button>)}</div>
+       <div className="feed-composer-row"><Photo src={session?.fotoUrl} nombre={session?.nombre || 'Tú'} className="post-avatar" /><button type="button" className="feed-composer-input" onClick={() => openComposer()}>¿Qué quieres compartir con tu comunidad{session?.nombre ? `, ${session.nombre.split(' ')[0]}` : ''}?</button></div>
+       <div className="feed-composer-types">{([['general', MessageCircle], ['momentos', Camera], ['extravio', PawPrint], ['alerta', TriangleAlert], ['evento', CalendarDays], ['recomendacion', ThumbsUp]] as const).map(([tipo, Icon]) => <button key={tipo} type="button" className={`feed-type ${tipoClass[tipo]}`} onClick={() => openComposer(tipo)}><Icon size={16} aria-hidden="true" /> {tipoLabel[tipo]}</button>)}</div>
     </div>
     <div className="list-toolbar feed-toolbar"><label className="search-field"><Search size={17} aria-hidden="true" /><span className="sr-only">Buscar en el muro</span><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Busca por texto, sector, autor o mascota" /></label>{comunas.length > 0 && <select aria-label="Ver muro de otra comuna" value={comuna} disabled={guardadas} onChange={e => setComuna(Number(e.target.value))}>{comunas.map(c => <option key={c.id} value={c.id}>{c.nombre}{c.id === session?.comunaId ? ' (tu comuna)' : ''}</option>)}</select>}<select aria-label="Ordenar publicaciones" value={orden} onChange={e => setOrden(e.target.value as 'recientes' | 'apoyadas')}><option value="recientes">Más recientes (urgentes primero)</option><option value="apoyadas">Más apoyadas</option></select></div>
-    <div className="community-filters">{(['Todos', 'extravio', 'encuentro', 'alerta', 'evento', 'adopcion', 'recomendacion', 'Guardadas'] as const).map(v => <button key={v} className={filter === v ? 'category-tab active' : 'category-tab'} onClick={() => setFilter(v)}>{v === 'Todos' || v === 'Guardadas' ? v : tipoLabel[v]}</button>)}</div>
+     <div className="community-filters">{(['Todos', ...TIPOS_LIBRES, 'extravio', 'encuentro', 'alerta', 'evento', 'adopcion', 'recomendacion', 'Guardadas'] as const).map(v => <button key={v} className={filter === v ? 'category-tab active' : 'category-tab'} onClick={() => setFilter(v)}>{v === 'Todos' || v === 'Guardadas' ? v : tipoLabel[v]}</button>)}</div>
     {error && !posts && <ErrorState message={error} onRetry={() => void load()} />}
     {error && posts && <p className="form-error" role="alert">{error}</p>}
     <div className="community-feed">{!posts && !error && <LoadingState label="Cargando publicaciones" />}
@@ -137,7 +144,7 @@ function PostCard({ post, showComment, comunaAjena, onGeneratePoster, onReact, o
   const nombreFoto = post.mascota || post.animal?.nombre || tipoLabel[post.tipo]
   return <article id={`post-${post.id}`} className={`community-post${post.urgente && !post.resuelto ? ' is-urgent' : ''}${post.resuelto ? ' is-resolved' : ''}`}><header className="post-top"><Photo src={post.autor_foto_url} nombre={post.autor} className="post-avatar" /><div className="post-author"><strong>{post.autor}</strong><small>{ago(post.creado_en)}{post.editado ? ' · editado' : ''}{comunaAjena ? ` · ${comunaAjena}` : ''}</small></div><span className={`post-type ${tipoClass[post.tipo]}`}>{tipoLabel[post.tipo]}</span></header>
     {((post.urgente && !post.resuelto) || post.resuelto) && <div className="chip-row">{post.urgente && !post.resuelto && <span className="chip chip-alert"><TriangleAlert size={13} /> Urgente</span>}{post.resuelto && <span className="chip chip-ok"><Check size={13} /> {post.tipo === 'extravio' ? 'Mascota encontrada' : 'Resuelto'}</span>}</div>}
-    <p className="post-text">{post.texto}</p>
+     {post.texto && <p className="post-text">{post.texto}</p>}
     {(post.sector || post.fecha_evento || post.mascota) && <div className="post-meta">{post.mascota && <span>Mascota: {post.mascota}</span>}{post.sector && <span><MapPin size={14} /> {post.sector}</span>}{post.fecha_evento && <span className={post.fecha_evento < hoy() ? 'is-past' : ''}><CalendarDays size={14} /> {post.fecha_evento < hoy() ? 'Fue el' : 'Fecha:'} {fechaCorta(post.fecha_evento)}</span>}</div>}
     {post.foto_url && <Photo src={post.foto_url} nombre={nombreFoto} className="post-photo" />}
     {post.tipo === 'adopcion' && <div className="post-adoption">{post.animal ? <><span>Conoce a <strong>{post.animal.nombre}</strong> · {post.animal.ong}</span>{onAdoption && <button className="secondary" onClick={onAdoption}>Ver en Adopciones</button>}</> : <span>Este animal ya encontró un hogar o no está disponible.</span>}</div>}
@@ -150,7 +157,7 @@ function PostCard({ post, showComment, comunaAjena, onGeneratePoster, onReact, o
   </article>
 }
 
-function Composer({ post, initialType = 'recomendacion', onClose, onSaved }: { post: Post | null; initialType?: Tipo; onClose: () => void; onSaved: () => Promise<void> }) {
+function Composer({ post, initialType = 'general', onClose, onSaved }: { post: Post | null; initialType?: Tipo; onClose: () => void; onSaved: () => Promise<void> }) {
   useModalFocus(onClose, post ? 'textarea' : 'select')
   const [form, setForm] = useState({ tipo: post?.tipo || initialType, texto: post?.texto || '', mascota_id: '', sector: post?.sector || '', fecha_evento: post?.fecha_evento || '' })
   const [pets, setPets] = useState<Mascota[]>([])
@@ -161,10 +168,12 @@ function Composer({ post, initialType = 'recomendacion', onClose, onSaved }: { p
   const [busy, setBusy] = useState(false)
   useEffect(() => { if (!post) api<Mascota[]>('/mascotas').then(setPets).catch(() => undefined) }, [post])
   const mascotaElegida = form.tipo === 'extravio' ? pets.find(p => p.id === form.mascota_id) : undefined
-  const conSector = form.tipo !== 'recomendacion' && form.tipo !== 'adopcion'
+  const libre = (TIPOS_LIBRES as readonly string[]).includes(form.tipo)
+  const conSector = !libre && form.tipo !== 'recomendacion' && form.tipo !== 'adopcion'
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (form.texto.trim().length < 15) { setError('Cuéntanos un poco más para ayudar a la comunidad (mínimo 15 caracteres)'); setErrorField('texto'); requestAnimationFrame(() => document.getElementById('wall-text')?.focus()); return }
+    const contenidoError = validarContenidoMuro(form.tipo, form.texto.trim(), !!(foto || post?.foto_url))
+    if (contenidoError) { setError(contenidoError); setErrorField('texto'); requestAnimationFrame(() => document.getElementById('wall-text')?.focus()); return }
     if (form.tipo === 'evento' && !form.fecha_evento) { setError('Indica la fecha del evento'); setErrorField('fecha'); requestAnimationFrame(() => document.getElementById('wall-date')?.focus()); return }
     setBusy(true)
     const campos = { texto: form.texto.trim(), ...(conSector && form.sector.trim() && { sector: form.sector.trim() }), ...(form.tipo === 'evento' && { fecha_evento: form.fecha_evento }) }
@@ -179,7 +188,7 @@ function Composer({ post, initialType = 'recomendacion', onClose, onSaved }: { p
       {!post && form.tipo === 'extravio' && pets.length > 0 && <label>Mascota extraviada<select value={form.mascota_id} onChange={e => setForm({ ...form, mascota_id: e.target.value })}><option value="">Ninguna en particular</option>{pets.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></label>}
       {conSector && <label>Sector o referencia<input maxLength={80} value={form.sector} onChange={e => setForm({ ...form, sector: e.target.value })} placeholder="Ej. Plaza de Armas, sin dirección exacta" /></label>}
       {form.tipo === 'evento' && <label>Fecha del evento<input id="wall-date" type="date" min={hoy()} value={form.fecha_evento} aria-invalid={errorField === 'fecha'} aria-describedby={errorField === 'fecha' ? 'wall-field-error' : undefined} onChange={e => { setForm({ ...form, fecha_evento: e.target.value }); if (errorField === 'fecha') { setError(''); setErrorField('') } }} /></label>}</div>
-    <label className="composer-label">Descripción<textarea id="wall-text" rows={5} maxLength={1000} value={form.texto} aria-invalid={errorField === 'texto'} aria-describedby={errorField === 'texto' ? 'wall-field-error' : undefined} onChange={e => { setForm({ ...form, texto: e.target.value }); setError(''); setErrorField('') }} /></label>
+    <label className="composer-label">Descripción {libre && <small>(opcional si agregas una foto)</small>}<textarea id="wall-text" rows={5} maxLength={1000} value={form.texto} aria-invalid={errorField === 'texto'} aria-describedby={errorField === 'texto' ? 'wall-field-error' : undefined} onChange={e => { setForm({ ...form, texto: e.target.value }); setError(''); setErrorField('') }} /></label>
     {!post && <div className="composer-photo"><span className="composer-photo-label">Foto <small>(opcional)</small></span><FotoOpcional foto={foto} onChange={setFoto} />{!foto && mascotaElegida?.foto_url && <small className="muted">Si no eliges una, se usa la foto de {mascotaElegida.nombre}.</small>}</div>}
     {error && <div className="form-error" id={errorField ? 'wall-field-error' : undefined} role={errorField ? undefined : 'alert'}>{error}</div>}<div className="modal-actions"><button type="button" className="secondary" onClick={onClose}>Cancelar</button><button className="primary" disabled={busy}>{busy ? 'Guardando...' : post ? 'Guardar cambios' : 'Publicar'}</button></div></form></div>
 }

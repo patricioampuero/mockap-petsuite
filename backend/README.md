@@ -65,7 +65,7 @@ El servidor reutiliza las cuentas y contraseñas conocidas de la demostración. 
 
 Las cuentas reales confirman su correo antes de ingresar. Recuperan la contraseña con un enlace, y quienes crea una Pyme o un asesor reciben una invitación para crear la suya; nunca se envían claves por correo.
 
-Los comandos `npm run db:*` leen `.env`, que apunta a la base de la demo. Las conexiones de la base real van en `.env.production.local`, que Git ignora, y sus comandos se ejecutan indicando ese archivo:
+Los comandos `npm run db:*` leen `.env`. En este equipo el usuario indicó que contiene la conexión de la base real: comprueba el destino antes de ejecutar migraciones o scripts. Si la conexión está en `.env.production.local`, que Git también ignora, los comandos se ejecutan indicando ese archivo:
 
 ```powershell
 node --env-file=.env.production.local backend/db/migrate.mjs
