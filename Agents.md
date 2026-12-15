@@ -1600,3 +1600,20 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
   - `git diff --check` correcto.
   - El workflow y Dependabot no se ejecutaron en GitHub: lo harán al publicar la rama.
   - En la primera corrida de cobertura, en este computador, fallaron 3 guiones de paridad: a la base de prueba le faltaba la columna `usuarios.foto_url` (migración 020). No se repitió en cuatro corridas más (la paridad sola, con y sin cobertura, y la suite completa, con y sin cobertura), y la causa no se encontró. Si vuelve a pasar en la CI, corresponde un informe de incidente.
+
+### Pago pendiente visible en el perfil de la Pyme (solo frontend)
+
+- Fecha: 2026-12-15.
+- Rama: `efrax2/pago-pendiente-perfil-pyme`, desde `origin/main`.
+- Archivos agregados: `src/modules/business/pago-pendiente.tsx`.
+- Archivos modificados: `src/modules/business/business.tsx`, `src/modules/business/business-profile.tsx` y `AGENTS.md`.
+- Cambio realizado:
+  - Cuando un negocio ya validado pide un cambio o una renovación de plan y el pago aún no se confirma, su Inicio muestra el chip «Pago pendiente» en la portada y un aviso bajo ella. El aviso también aparece en «Perfil del negocio» (o «Perfil de la clínica»).
+  - Quien tiene el módulo de suscripción ve el plan pedido, el monto, el medio de pago y desde cuándo rige el plan nuevo, con el botón «Ver Suscripción». El resto del equipo ve solo el aviso.
+  - Por transferencia, el aviso dice que un asesor debe confirmar el pago y que mientras tanto se mantiene el plan actual. Con Mercado Pago sin completar, pide terminar el pago en Suscripción.
+  - En el alta (negocio en verificación) no se muestra, porque `StatusBanner` ya avisa que se revisa el pago. Se quitó la frase «Tienes un pago en revisión» de la tarjeta del plan, que repetía el aviso.
+  - Usa `solicitud_pendiente` de `GET /pymes/mias` y `GET /pymes/:id/suscripcion`, que ya existían. No se tocaron `src/mock/` ni `backend/`.
+- Motivo: el usuario pidió que el pago pendiente de un cambio de plan sea visible en el perfil de la Pyme mientras el asesor no lo apruebe.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 64 de 64 y `git diff --check` correcto.
+  - Edge Chromium sobre la build de Pages (mock), con Huellitas Osorno (Plata) pidiendo Oro por transferencia, a 1366 y 390 px en claro y oscuro: chip en la portada, aviso con el plan y el monto en Inicio y en Perfil del negocio, y «Ver Suscripción» abre Suscripción. Sin errores de JavaScript ni desbordamiento horizontal.
