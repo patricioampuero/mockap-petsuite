@@ -1747,3 +1747,14 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
   - `git diff --check` correcto.
   - El workflow y Dependabot no se ejecutaron en GitHub: lo harán al publicar la rama.
   - En la primera corrida de cobertura, en este computador, fallaron 3 guiones de paridad: a la base de prueba le faltaba la columna `usuarios.foto_url` (migración 020). No se repitió en cuatro corridas más (la paridad sola, con y sin cobertura, y la suite completa, con y sin cobertura), y la causa no se encontró. Si vuelve a pasar en la CI, corresponde un informe de incidente.
+
+
+### Integraci?n de las cuatro fases del perfil cl?nico en una rama
+
+- Fecha: 2026-12-15.
+- Rama: `efrax2/fusion-perfil-clinico-branch`, creada desde `origin/main` y publicada. Contiene `efrax2/perfil-clinico-publico`, `...-herramientas`, `...-certificados` y `...-agenda`; la ?ltima ya inclu?a las tres anteriores.
+- Archivos modificados: `Agents.md`, `package.json`, `src/App.tsx` y `src/mock/db.ts` para resolver los conflictos de fusi?n; el resto de los 51 archivos cambi? como parte de las cuatro fases ya documentadas.
+- Cambio realizado: se unificaron las cuatro ramas del perfil cl?nico (atenci?n y equipo visible, recordatorios y plantillas, certificados con QR y adjuntos, agenda de citas) en una sola rama lista para PR. Los conflictos se resolvieron conservando el men? y la foto de perfil de `main`, las pruebas de cobertura de la CI, las importaciones de las vistas de agenda y la clave del mock `petsuite-mock-db-v14`.
+- Motivo: el usuario pidi? fusionar las ramas de perfil cl?nico en `main`. No se fusion? en `main` porque falta aplicar las migraciones 016 a 019 en la base real y no hay `gh` para abrir el PR desde esta sesi?n; la rama publicada queda lista para revisi?n.
+- Verificaci?n ejecutada: `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `git diff --check origin/main...HEAD` correcto y `node --test` en lotes: 73 pruebas (las 63 anteriores m?s 2 de l?gica cl?nica y 8 nuevos pasos de paridad), todas correctas. La ejecuci?n completa de `npm test` est? en curso.
+- Pendiente: aplicar las migraciones 016 a 019 en la base real antes de fusionar en `main` (`node --env-file=.env.production.local backend/db/migrate.mjs`), abrir el PR y fusionarlo. Sin la 019, `GET /pymes` falla en el API real.
