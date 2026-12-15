@@ -33,6 +33,14 @@ export function formatMessage(eventName, event) {
       `[Revisar el control](${run.html_url})`,
     ].join('\n')
   }
+  if (run.name === 'Calidad') {
+    return [
+      '**Fallaron los tipos, las pruebas o la revisión de dependencias en main**',
+      `**Rama:** \`${shortText(run.head_branch, 80)}\` · **Commit:** \`${run.head_sha.slice(0, 7)}\``,
+      'Hay que corregirlo antes de fusionar otro cambio. Cómo leer el fallo: docs/calidad/README.md.',
+      `[Revisar el fallo](${run.html_url})`,
+    ].join('\n')
+  }
   return [
     '**Falló la publicación de PetSuite en GitHub Pages**',
     `**Rama:** \`${shortText(run.head_branch, 80)}\` · **Commit:** \`${run.head_sha.slice(0, 7)}\``,

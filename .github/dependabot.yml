@@ -1,0 +1,30 @@
+# ==========================================================================================================
+# Dependabot propone PR para actualizar dependencias. Sus ramas se llaman dependabot/<ecosistema>/<paquete>,
+# que ya sigue el formato <nombredeusuario>/<cambio> de AGENTS.md.
+# Cada PR pasa por el workflow Calidad; quien lo revisa sigue la política de docs/calidad/README.md.
+# Las alertas de seguridad abren PR aparte, sin esperar al lunes, si están activadas en Settings > Code security.
+# ==========================================================================================================
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '08:00'
+      timezone: America/Santiago
+    open-pull-requests-limit: 5
+    groups:
+      # Parches y versiones menores en un solo PR por semana; las versiones mayores llegan cada una por separado.
+      menores:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: America/Santiago
+    groups:
+      acciones:
+        patterns: ['*']

@@ -56,7 +56,7 @@ Estas reglas resumen errores que ya ocurrieron. Léelas antes de cada tarea.
 - Toda ruta o regla nueva o modificada se implementa a la vez en `src/mock/` y en `backend/api/`, con un paso en el guion de `backend/api/paridad.test.mjs`. La prueba de cobertura falla si una ruta queda sin guion.
 - Una tarea «solo frontend» no toca `src/mock/` ni `backend/`. Si necesita un dato nuevo, se anota como dependencia.
 - Las respuestas públicas (QR, adopciones, ONG) son lista blanca: nunca datos del tutor, medicamentos, historial ni ids internos. Un id interno solo se devuelve al dueño del recurso.
-- La estructura de la base cambia solo con migraciones nuevas en `backend/db/migrations/`, nunca desde el panel de Supabase. Aplica la migración en la base real antes de fusionar en `main`, porque la fusión publica la versión nueva al instante.
+- La estructura de la base cambia solo con migraciones nuevas en `backend/db/migrations/`, nunca desde el panel de Supabase. Aplica la migración en la base real antes de fusionar en `main`, porque la fusión publica la versión nueva al instante. La descripción del PR dice qué migraciones necesita y si ya están aplicadas en la base real ([incidente del 2026-11-09](docs/incidentes/2026-11-09-migraciones-despues-de-fusionar.md)).
 - Una ruta pública que acepta contraseñas, envía correos o deja mensajes a otra persona debe tener su límite en `src/shared/limites.ts`, que comparten el mock y el API.
 - La base es compartida: `npm run db:seed -- --reset` borra los datos de todo el equipo. No lo uses sin avisar.
 - `.env` nunca se sube al repositorio ni se pega en el chat.
@@ -90,8 +90,16 @@ PetSuite dejó de ser solo una demostración. La demo, con el mock y la clave `p
 ### Verificación antes de terminar
 
 - Ejecuta `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` y `git diff --check`.
-- `npm test` enumera los archivos de prueba en `package.json`: cada prueba nueva se agrega ahí o no se ejecuta.
+- `npm test` enumera los archivos de prueba en `package.json`: cada prueba nueva se agrega ahí o no se ejecuta. El workflow Calidad falla si alguna falta.
 - Si cambias la interfaz, revísala en el navegador a 390 px y a 1366 px, en modo claro y oscuro. Si no la revisaste, dilo en la entrada.
+- Cada PR pasa por el workflow Calidad (`.github/workflows/calidad.yml`): tipos, pruebas con cobertura mínima y `npm audit` de las dependencias de producción. No se fusiona un PR con Calidad en rojo. `npm run test:cobertura` hace lo mismo en el computador. Qué revisa y cómo actualizar dependencias: `docs/calidad/README.md`.
+- Una dependencia de producción nueva se anota en la tabla de `docs/calidad/README.md`.
+
+### Incidentes
+
+- Si algo deja de funcionar en la versión real, `main` no compila o se pierde trabajo, se escribe un informe en `docs/incidentes/` con su plantilla: S1 y S2 siempre, S3 si se repite o deja una regla nueva. Detalles en `docs/incidentes/README.md`.
+- Cada acción del informe termina en una prueba, un paso de la CI, una regla de este archivo o un cambio de configuración. La regla nueva enlaza a su informe.
+- Si hubo datos personales expuestos, el informe lo dice, y se evalúa con asesoría legal la notificación que pide la Ley 21.719.
 
 ### Bitácora
 
@@ -1552,3 +1560,43 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
 - Motivo: permitir publicaciones comunitarias libres, incluidas fotos sin descripción, sin perder la integridad ni la paridad de las rutas existentes.
 - Verificación ejecutada: `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` (64/64) y `git diff --check`; el guion de paridad comprueba creación, lectura, edición y rechazos para las seis categorías. No se revisó la interfaz en navegador a 390/1366 px ni en claro/oscuro.
 - Pendiente antes de fusionar: aplicar la migración 021 en la base real. Las dos conexiones definidas en `.env` respondieron `XX000` («tenant/user not found») durante la comprobación de solo lectura; no se pudo identificar la base ni aplicar la migración. Las migraciones clínicas 016–019 siguen en ramas separadas. El usuario revisará y hará el commit.
+## 2026-12-15
+
+### Pruebas en la CI, dependencias e informes de incidentes
+
+- Fecha: 2026-12-15.
+- Rama: `efrax2/ci-pruebas-dependencias-incidentes`, creada desde `origin/main`.
+- Archivos agregados:
+  - CI: `.github/workflows/calidad.yml`, `.github/scripts/pruebas-ci.mjs` y `.github/dependabot.yml`.
+  - Documentación: `docs/calidad/README.md`, `docs/incidentes/README.md`, `docs/incidentes/plantilla.md` y seis informes en `docs/incidentes/`.
+- Archivos modificados: `.github/workflows/discord-notifications.yml`, `.github/scripts/notify-discord.mjs`, `package.json` (script `test:cobertura`), `package-lock.json` y `Agents.md`.
+- Cambio realizado:
+  - **Workflow Calidad.** En cada PR hacia `main`, en cada cambio en `main` y a mano. Tiene dos trabajos:
+    - Tipos y pruebas: `npx tsc -b` y `npm run test:cobertura`. Este comando comprueba que cada `*.test.mjs` esté en `npm test` y que la lista no nombre archivos que ya no existen. Luego corre las pruebas con la cobertura de Node y falla si baja de 90 % de líneas, 85 % de ramas o 90 % de funciones. El reporte queda como artefacto `cobertura`.
+    - Dependencias: `npm audit --omit=dev --audit-level=high`.
+    - Si falla en `main`, Discord lo avisa con su propio mensaje.
+  - Hasta ahora ninguna CI ejecutaba `npm test`: Pages solo compilaba.
+  - **Dependabot.** Abre los lunes un PR con los parches y versiones menores de npm, y uno por cada versión mayor. Las GitHub Actions se revisan una vez al mes. Sus ramas (`dependabot/…`) ya cumplen el formato de ramas.
+  - **Vulnerabilidades corregidas** con `npm audit fix`. Había tres altas en dependencias de producción: Zod 4.6.5, que podía agotar la memoria al validar colecciones muy grandes, y dos de Vite 7.3.6 en el servidor de desarrollo. Quedan Zod 4.6.7, Vite 7.3.8 y `source-map-js` 1.3.0 (interna de Vite). No cambió `package.json`.
+  - **`docs/calidad/README.md`**: qué asegura cada tipo de prueba, qué mide la cobertura (el API, el mock y la lógica en `.ts`; no las pantallas), los umbrales, la política de dependencias con plazos y la tabla de dependencias de producción.
+  - **`docs/incidentes/`**: niveles de severidad, cuándo escribir un informe, los 5 porqués, la plantilla y la notificación según la Ley 21.719. Seis informes reconstruidos desde esta bitácora y Git:
+    - el merge `d91b94b` sin compilar;
+    - la semana de trabajo en `main` sin la base;
+    - el stash olvidado;
+    - `DATABASE_URL` vacía en Vercel;
+    - las migraciones aplicadas después de publicar (007 y 008), que sigue abierto;
+    - la base de la demo pausada, que también sigue abierto.
+  - **Reglas nuevas** en `Agents.md`: Calidad en verde para fusionar; anotar cada dependencia de producción nueva; la descripción del PR dice qué migraciones necesita; y la sección «Incidentes».
+- Motivo: el usuario pidió llevar las pruebas a la CI con cobertura, revisar las dependencias y documentar el análisis de causa raíz de los incidentes.
+- Pendiente:
+  - Marcar los dos trabajos de Calidad como obligatorios en **Settings → Branches → main** y activar **Dependabot security updates**. Requiere permisos de administración del repositorio.
+  - Las acciones abiertas de los informes: validar las variables al arrancar, que `/healthz` compare las migraciones con la base y decidir qué hacer con la base de la demo.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores y `npm run build -- --base=/mockap-petsuite/` correcto.
+  - `npm run test:cobertura`: 19 archivos listados, 64 de 64 pruebas, 97,4 % de líneas, 89,7 % de ramas y 95,8 % de funciones.
+  - Al quitar un archivo de `npm test`, el comando lo nombra y termina con error.
+  - `npm audit --omit=dev --audit-level=high`: 0 vulnerabilidades.
+  - El mensaje de Discord para Calidad se probó con un evento simulado.
+  - `git diff --check` correcto.
+  - El workflow y Dependabot no se ejecutaron en GitHub: lo harán al publicar la rama.
+  - En la primera corrida de cobertura, en este computador, fallaron 3 guiones de paridad: a la base de prueba le faltaba la columna `usuarios.foto_url` (migración 020). No se repitió en cuatro corridas más (la paridad sola, con y sin cobertura, y la suite completa, con y sin cobertura), y la causa no se encontró. Si vuelve a pasar en la CI, corresponde un informe de incidente.
