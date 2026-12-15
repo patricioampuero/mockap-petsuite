@@ -1617,3 +1617,12 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
 - Verificación ejecutada:
   - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 64 de 64 y `git diff --check` correcto.
   - Edge Chromium sobre la build de Pages (mock), con Huellitas Osorno (Plata) pidiendo Oro por transferencia, a 1366 y 390 px en claro y oscuro: chip en la portada, aviso con el plan y el monto en Inicio y en Perfil del negocio, y «Ver Suscripción» abre Suscripción. Sin errores de JavaScript ni desbordamiento horizontal.
+
+### Botón de retroceso en la medalla QR del tutor
+
+- Fecha: 2026-12-15.
+- Rama: `efrax2/boton-retroceso-medalla-qr-branch`, creada desde `origin/main`.
+- Archivos modificados: `src/modules/tutor/tutor.tsx`, `src/styles/design-pro.css` y `Agents.md`.
+- Cambio realizado: el modal de la medalla QR del tutor (`QrModal`) ahora incluye un botón de retroceso visible al final, con texto «Volver», ícono `ArrowLeft` oculto para lectores de pantalla y `type="button"`. Cierra el modal con la misma acción que ya usaba la vista (`onClose`), por lo que conserva la restauración de foco y la trampa de teclado de `useModalFocus`. El botón X superior y Escape siguen funcionando.
+- Motivo: dar una salida de retroceso explícita y accesible cuando el tutor despliega la medalla QR, especialmente cómoda en pantallas táctiles.
+- Verificación ejecutada: `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` (64/64) y `git diff --check`. No se revisó visualmente en navegador a 390 px y 1366 px en claro y oscuro en esta sesión.

@@ -900,6 +900,8 @@ body:has(.public-site) { min-width: 0; }
 .catalog-item:has(> .pet-photo-editor) > .catalog-item-main { flex: 1 1 260px; min-width: 0; }
 .catalog-item:has(> .pet-photo-editor) > .qr-actions { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-end; }
 .catalog-item:has(> .pet-photo-editor) > .qr-actions > button { white-space: nowrap; }
+.qr-back-action { margin-top: var(--space-4); }
+.qr-back-action > .secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 
 /* Al alejar el zoom, el ancho CSS crece: la foto y el formulario ocupan columnas
    proporcionales, pero el contenido mantiene un ancho de lectura y escala junto
