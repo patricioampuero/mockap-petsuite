@@ -99,9 +99,15 @@ const FICHA_PUBLICA = {
   estado_verificacion: 'pendiente', origen: 'publica', fuente: 'https://ejemplo.test/forrajeria',
 }
 
+const FICHA_PUBLICA_2 = {
+  ...FICHA_PUBLICA, nombre_comercial: 'Veterinaria Pública del Sur', rubro: 'veterinaria', direccion: 'Calle Pública 45, Osorno',
+  telefono: '+56642000001', latitud: '-40.5801', longitud: '-73.1201', fuente: 'https://ejemplo.test/veterinaria-publica',
+}
+
 async function paridad(guion) {
   mockDb.resetDemo()
   mockDb.db.pymes.push({ ...FICHA_PUBLICA, id: crypto.randomUUID(), creado_en: mockDb.now() })
+  mockDb.db.pymes.push({ ...FICHA_PUBLICA_2, id: crypto.randomUUID(), creado_en: mockDb.now() })
   mockDb.save()
   const semilla = structuredClone(mockDb.db)
   const { database, client } = await pgliteDatabase()
@@ -1094,6 +1100,107 @@ test('moderación ampliada: reportes de animales, negocios y mensajes, historial
     assert.ok(historial.length >= 4)
   })
   assert.ok(pasos > 60)
+})
+
+test('asesor: CRM de prospectos y fichas públicas por reclamar', async () => {
+  const pasos = await paridad(async (call, semilla) => {
+    const ficha = semilla.pymes.find(p => p.nombre_comercial === 'Forrajería Campo Verde').id
+    const ficha2 = semilla.pymes.find(p => p.nombre_comercial === 'Veterinaria Pública del Sur').id
+    const shop = idDe(semilla.pymes, 'nombre_comercial', 'Huellitas Osorno')
+    await entrar(call, 'asesor', 'admin', 'tutor', 'tienda')
+
+    await call('GET', '/asesor/prospectos', undefined, 'asesor')
+    await call('GET', '/asesor/prospectos', undefined, 'tutor')
+    await call('GET', '/asesor/prospectos')
+    await call('GET', '/asesor/fichas-publicas', undefined, 'asesor')
+    await call('GET', '/asesor/fichas-publicas', undefined, 'tutor')
+    await call('GET', '/asesor/fichas-publicas')
+
+    // Crear un prospecto desde una ficha pública; se rechazan datos inválidos y duplicados abiertos.
+    const base = { pyme_id: ficha, nombre_negocio: 'Forrajería Campo Verde', comuna_id: 1, rubro: 'tienda', telefono: '+56642000000', correo: 'hola@forrajeria.cl', plan_interes: 'plata', proximo_seguimiento: dia(3), observaciones: 'Ficha pública por reclamar.' }
+    await call('POST', '/asesor/prospectos', { ...base, nombre_negocio: 'X' }, 'asesor')
+    await call('POST', '/asesor/prospectos', { ...base, comuna_id: 99 }, 'asesor')
+    await call('POST', '/asesor/prospectos', { ...base, rubro: 'otro-invalido' }, 'asesor')
+    await call('POST', '/asesor/prospectos', { ...base, correo: 'no es correo' }, 'asesor')
+    await call('POST', '/asesor/prospectos', { ...base, proximo_seguimiento: '2026-13-40' }, 'asesor')
+    await call('POST', '/asesor/prospectos', { ...base, pyme_id: '00000000-0000-4000-8000-000000000000' }, 'asesor')
+    await call('POST', '/asesor/prospectos', base, 'tutor')
+    const { data: prospecto } = await call('POST', '/asesor/prospectos', base, 'asesor')
+    await call('POST', '/asesor/prospectos', base, 'asesor')
+    await call('GET', `/asesor/prospectos/${prospecto.id}`, undefined, 'asesor')
+    await call('GET', '/asesor/prospectos/no-existe', undefined, 'asesor')
+    await call('GET', '/asesor/prospectos/no-existe', undefined, 'asesor')
+
+    // Gestiones: registran contacto, mueven el estado y alimentan el historial.
+    await call('POST', `/asesor/prospectos/${prospecto.id}/gestiones`, { tipo: 'llamada', nota: 'x' }, 'asesor')
+    await call('POST', `/asesor/prospectos/${prospecto.id}/gestiones`, { tipo: 'otro', nota: 'Nota válida' }, 'asesor')
+    await call('POST', `/asesor/prospectos/${prospecto.id}/gestiones`, { tipo: 'llamada', nota: 'Llamé al dueño y pidió una demostración.' }, 'asesor')
+    await call('POST', `/asesor/prospectos/${prospecto.id}/gestiones`, { tipo: 'correo', nota: 'Envié la comparativa de planes.' }, 'tutor')
+    await call('POST', '/asesor/prospectos/no-existe/gestiones', { nota: 'Nota válida' }, 'asesor')
+    await call('GET', `/asesor/prospectos/${prospecto.id}`, undefined, 'asesor')
+
+    // Edición: cambios parciales, validaciones y permisos.
+    await call('PATCH', `/asesor/prospectos/${prospecto.id}`, {}, 'asesor')
+    await call('PATCH', `/asesor/prospectos/${prospecto.id}`, { estado: 'no-existe' }, 'asesor')
+    await call('PATCH', `/asesor/prospectos/${prospecto.id}`, { comuna_id: 99 }, 'asesor')
+    await call('PATCH', `/asesor/prospectos/${prospecto.id}`, { estado: 'en_negociacion', plan_interes: 'oro', proximo_seguimiento: dia(7), observaciones: 'Pidió demo del catálogo.' }, 'asesor')
+    await call('PATCH', `/asesor/prospectos/${prospecto.id}`, { telefono: '', correo: '' }, 'tutor')
+    await call('PATCH', `/asesor/prospectos/${prospecto.id}`, { telefono: '', correo: '' }, 'asesor')
+    await call('PATCH', '/asesor/prospectos/no-existe', { estado: 'contactado' }, 'asesor')
+    await call('GET', `/asesor/prospectos/${prospecto.id}`, undefined, 'asesor')
+
+    // La ficha pública se ve en Explorar hasta que se vincula a la cuenta de la Pyme que la reclama.
+    await call('GET', '/pymes?rubro=tienda')
+    await call('POST', `/asesor/fichas-publicas/${ficha}/vincular`, {}, 'asesor')
+    await call('POST', `/asesor/fichas-publicas/${ficha}/vincular`, { pyme_id: 'no-existe' }, 'asesor')
+    await call('POST', `/asesor/fichas-publicas/${ficha}/vincular`, { pyme_id: ficha2 }, 'asesor')
+    await call('POST', `/asesor/fichas-publicas/${ficha}/vincular`, { pyme_id: shop }, 'tutor')
+    await call('POST', '/asesor/fichas-publicas/no-existe/vincular', { pyme_id: shop }, 'asesor')
+    await call('POST', `/asesor/fichas-publicas/${ficha}/vincular`, { pyme_id: shop }, 'asesor')
+    await call('POST', `/asesor/fichas-publicas/${ficha}/vincular`, { pyme_id: shop }, 'asesor')
+    await call('GET', '/asesor/fichas-publicas', undefined, 'asesor')
+    await call('GET', '/pymes?rubro=tienda')
+    await call('GET', `/pymes/${ficha}`)
+    await call('GET', `/asesor/prospectos/${prospecto.id}`, undefined, 'asesor')
+    await call('POST', `/asesor/fichas-publicas/${ficha}/vincular`, { pyme_id: shop }, 'asesor')
+
+    // Quitar una ficha pública sin reclamar; una vinculada ya no se puede quitar.
+    await call('DELETE', `/asesor/fichas-publicas/${ficha}`, undefined, 'asesor')
+    await call('DELETE', `/asesor/fichas-publicas/${ficha2}`, undefined, 'tutor')
+    await call('DELETE', `/asesor/fichas-publicas/${ficha2}`, undefined, 'asesor')
+    await call('DELETE', '/asesor/fichas-publicas/no-existe', undefined, 'asesor')
+    await call('GET', '/asesor/fichas-publicas', undefined, 'asesor')
+    await call('GET', '/pymes?rubro=veterinaria')
+  })
+  assert.ok(pasos > 50)
+})
+
+test('asesor: demanda local agregada y anónima de Explorar', async () => {
+  const pasos = await paridad(async (call, semilla) => {
+    const tienda = idDe(semilla.pymes, 'nombre_comercial', 'Huellitas Osorno')
+    await entrar(call, 'asesor', 'admin', 'tutor', 'tienda')
+
+    await call('POST', '/explorar/busquedas', {}, null)
+    await call('POST', '/explorar/busquedas', { q: 'ver https://ejemplo.cl' }, null)
+    await call('POST', '/explorar/busquedas', { q: 'veterinaria', comuna_id: 99 }, null)
+    await call('POST', '/explorar/busquedas', { q: 'veterinaria', rubro: 'inexistente' }, null)
+    await call('POST', '/explorar/busquedas', { q: '   ' }, null)
+    await call('POST', '/explorar/busquedas', { q: 'Veterinaria 24 horas', rubro: 'veterinaria', comuna_id: 1, resultados: 1 }, null)
+    await call('POST', '/explorar/busquedas', { q: 'veterinaria 24 horas', rubro: 'veterinaria', comuna_id: 1, resultados: 1 }, null)
+    await call('POST', '/explorar/busquedas', { q: 'Peluquería canina', rubro: 'peluqueria', comuna_id: 2, resultados: 3 }, null)
+    await call('POST', '/explorar/busquedas', { rubro: 'otro', comuna_id: 3, resultados: 0 }, null)
+    await call('POST', '/explorar/busquedas', { q: tienda, resultados: 1 }, null)
+    await call('POST', '/explorar/busquedas', { q: 123 }, null)
+
+    await call('GET', '/asesor/demanda', undefined, 'asesor')
+    await call('GET', '/asesor/demanda?dias=30', undefined, 'asesor')
+    await call('GET', '/asesor/demanda?dias=90', undefined, 'asesor')
+    await call('GET', '/asesor/demanda?dias=0', undefined, 'asesor')
+    await call('GET', '/asesor/demanda?dias=abc', undefined, 'asesor')
+    await call('GET', '/asesor/demanda', undefined, 'tutor')
+    await call('GET', '/asesor/demanda')
+  })
+  assert.ok(pasos > 15)
 })
 
 test('cobertura: cada ruta del API se compara con el mock', async () => {

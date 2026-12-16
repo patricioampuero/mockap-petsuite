@@ -43,6 +43,8 @@ export function limitesDe(method: string, path: string, body: unknown, cliente: 
   if (path === '/pagos/mercadopago/webhook') return { reglas: [{ clave: `mp:${cliente}`, max: 300, segundos: 3600 }], cuenta: 'exito' }
   // Fotos: 30 por cliente cada hora (además del máximo de fotos por cuenta).
   if (path === '/imagenes') return { reglas: [{ clave: `imagenes:${cliente}`, max: 30, segundos: 3600 }], cuenta: 'exito' }
+  // Demanda local: las búsquedas de Explorar se registran de forma agregada y anónima; 120 por cliente cada hora.
+  if (path === '/explorar/busquedas') return { reglas: [{ clave: `busquedas:${cliente}`, max: 120, segundos: 3600 }], cuenta: 'exito' }
   // Chat con negocios y ONG: 60 mensajes por cliente cada hora, para que nadie inunde a la otra parte.
   if (path === '/conversaciones' || /^\/conversaciones\/[^/]+\/mensajes$/.test(path)) return { reglas: [{ clave: `chat:${cliente}`, max: 60, segundos: 3600 }], cuenta: 'exito' }
   // Chat de quien encontró una mascota (sin cuenta): además, 30 mensajes por chat cada hora.

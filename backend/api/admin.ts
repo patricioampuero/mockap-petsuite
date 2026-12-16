@@ -4,7 +4,7 @@ import { DIAS_PERIODO, PLANES, PLAN_GRATIS, planPorId } from '../../src/modules/
 import { FICHA_PUBLICA_SIN_DUENO } from '../../src/shared/fichas'
 import { documentosFaltantes } from '../../src/shared/documentos'
 import { PAGO_LO_CONFIRMA_MP } from '../../src/shared/pagos'
-import { kpisPlataforma } from '../../src/shared/kpis'
+import { ingresosMensuales, kpisPlataforma } from '../../src/shared/kpis'
 import { aprobarDocumentos, documentosDe } from './documentos'
 import { userSuspensionSchema } from '../../src/shared/validators'
 import { auth, cerrarSesiones, correoDe, enviarCorreo, levantarVencidas } from './auth'
@@ -36,6 +36,21 @@ on('GET', '/admin/resumen', async req => {
       (select coalesce(sum(monto_clp), 0)::int from pagos where estado = 'confirmado' and pagado_en > $1) as ingresos_30d,
       (select count(*)::int from ongs where estado_verificacion = 'pendiente') as ong_pendientes,
       (select count(*)::int from animales a where ${VISIBLE}) as animales_disponibles`, [desde])
+  const pagos = await req.sql<{ monto_clp: number; pagado_en: string }>("select monto_clp, pagado_en from pagos where estado = 'confirmado'")
+  const porComuna = await req.sql<{ comuna: string; pymes: number }>(`select c.nombre as comuna, count(*)::int as pymes from pymes p join comunas c on c.id = p.comuna_id
+    where p.estado_verificacion = 'aprobada' group by c.nombre`)
+  const nuevasPymes = await req.sql<{ nombre_comercial: string; rubro: string; comuna: string; creado_en: string }>(`select p.nombre_comercial, p.rubro, c.nombre as comuna, p.creado_en
+    from pymes p join comunas c on c.id = p.comuna_id where p.origen <> 'publica' order by p.creado_en desc limit 8`)
+  const pagosRecientes = await req.sql<{ nombre: string; monto_clp: number; pagado_en: string }>(`select p.nombre_comercial as nombre, pg.monto_clp, pg.pagado_en
+    from pagos pg join suscripciones s on s.id = pg.suscripcion_id join pymes p on p.id = s.pyme_id
+    where pg.estado = 'confirmado' order by pg.pagado_en desc limit 8`)
+  const nuevasOngs = await req.sql<{ nombre: string; comuna: string; creado_en: string }>(`select o.nombre, c.nombre as comuna, o.creado_en
+    from ongs o join comunas c on c.id = o.comuna_id order by o.creado_en desc limit 8`)
+  const actividad = [
+    ...nuevasPymes.map(p => ({ tipo: 'pyme', titulo: `Nueva Pyme: ${p.nombre_comercial}`, detalle: `${p.rubro} · ${p.comuna}`, fecha: p.creado_en })),
+    ...pagosRecientes.map(p => ({ tipo: 'pago', titulo: `Pago confirmado: ${p.nombre}`, detalle: `${p.monto_clp} CLP`, fecha: p.pagado_en })),
+    ...nuevasOngs.map(o => ({ tipo: 'ong', titulo: `Nueva ONG: ${o.nombre}`, detalle: o.comuna, fecha: o.creado_en })),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.titulo.localeCompare(a.titulo)).slice(0, 8)
   return {
     por_plan: PLANES.map(pl => ({ codigo: pl.codigo, nombre: pl.nombre, pymes: planes.filter(e => e.plan.id === pl.id).length })),
     mrr: planes.reduce((n, e) => n + e.plan.precio_mensual_clp, 0),
@@ -44,6 +59,9 @@ on('GET', '/admin/resumen', async req => {
     usuarios: c!.usuarios, suspendidos: c!.suspendidos, pymes_activas: c!.pymes_activas, pymes_pendientes: c!.pymes_pendientes, reportes_abiertos: c!.reportes_abiertos,
     escaneos: c!.escaneos, ingresos_30d: c!.ingresos_30d, ong_pendientes: c!.ong_pendientes, animales_disponibles: c!.animales_disponibles,
     kpis: await kpisDeLaPlataforma(req.sql, desde),
+    ingresos_mensuales: ingresosMensuales(pagos),
+    pymes_por_comuna: porComuna.sort((a, b) => b.pymes - a.pymes || a.comuna.localeCompare(b.comuna, 'es')),
+    actividad,
   }
 })
 

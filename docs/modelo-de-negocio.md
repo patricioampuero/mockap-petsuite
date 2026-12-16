@@ -55,7 +55,7 @@ flowchart LR
 | Jefe de local | Encargado de una sucursal | Dueño de la Pyme | Su sucursal, según los módulos que le asignen |
 | Personal clínico | Veterinario de una Pyme veterinaria | Dueño de la Pyme | Fichas que los tutores compartieron con esa veterinaria |
 | ONG | Refugio, agrupación o rescatista | Registro propio o asesor (gratis) | Su organización, animales, perfil y convenios |
-| Asesor PetSuite | Ejecutivo comercial | Administrador | Cuentas de Pymes y ONG, aprobaciones, cobranza |
+| Asesor PetSuite | Ejecutivo comercial | Administrador | Cuentas de Pymes y ONG, aprobaciones, cobranza, prospección y demanda local |
 | Administrador PetSuite | Operación de la plataforma | PetSuite | Todo, incluidos usuarios, moderación y privacidad |
 
 Las veterinarias son Pymes con rubro «veterinaria». El dueño administra y el personal clínico atiende: se mantienen separados.
@@ -80,6 +80,8 @@ Las veterinarias son Pymes con rubro «veterinaria». El dueño administra y el 
 | Aprobaciones | — | — | — | ✔ | ✔ |
 | Cobranza (Orcob) | — | — | — | ✔ | ✔ |
 | Correos enviados | — | — | — | ✔ | ✔ |
+| Prospectos y seguimiento (CRM y fichas públicas) | — | — | — | ✔ | ✔ |
+| Demanda local (oportunidades por comuna) | — | — | — | ✔ | ✔ |
 | Usuarios y moderación | — | — | — | — | ✔ |
 | Privacidad (Ley 21.719) | — | — | — | — | ✔ |
 

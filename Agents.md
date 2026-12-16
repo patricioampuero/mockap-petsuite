@@ -1601,6 +1601,58 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
   - El workflow y Dependabot no se ejecutaron en GitHub: lo harán al publicar la rama.
   - En la primera corrida de cobertura, en este computador, fallaron 3 guiones de paridad: a la base de prueba le faltaba la columna `usuarios.foto_url` (migración 020). No se repitió en cuatro corridas más (la paridad sola, con y sin cobertura, y la suite completa, con y sin cobertura), y la causa no se encontró. Si vuelve a pasar en la CI, corresponde un informe de incidente.
 
+### Pago pendiente visible en el perfil de la Pyme (solo frontend)
+
+- Fecha: 2026-12-15.
+- Rama: `efrax2/pago-pendiente-perfil-pyme`, desde `origin/main`.
+- Archivos agregados: `src/modules/business/pago-pendiente.tsx`.
+- Archivos modificados: `src/modules/business/business.tsx`, `src/modules/business/business-profile.tsx` y `AGENTS.md`.
+- Cambio realizado:
+  - Cuando un negocio ya validado pide un cambio o una renovación de plan y el pago aún no se confirma, su Inicio muestra el chip «Pago pendiente» en la portada y un aviso bajo ella. El aviso también aparece en «Perfil del negocio» (o «Perfil de la clínica»).
+  - Quien tiene el módulo de suscripción ve el plan pedido, el monto, el medio de pago y desde cuándo rige el plan nuevo, con el botón «Ver Suscripción». El resto del equipo ve solo el aviso.
+  - Por transferencia, el aviso dice que un asesor debe confirmar el pago y que mientras tanto se mantiene el plan actual. Con Mercado Pago sin completar, pide terminar el pago en Suscripción.
+  - En el alta (negocio en verificación) no se muestra, porque `StatusBanner` ya avisa que se revisa el pago. Se quitó la frase «Tienes un pago en revisión» de la tarjeta del plan, que repetía el aviso.
+  - Usa `solicitud_pendiente` de `GET /pymes/mias` y `GET /pymes/:id/suscripcion`, que ya existían. No se tocaron `src/mock/` ni `backend/`.
+- Motivo: el usuario pidió que el pago pendiente de un cambio de plan sea visible en el perfil de la Pyme mientras el asesor no lo apruebe.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores, `npm run build -- --base=/mockap-petsuite/` correcto, `npm test` 64 de 64 y `git diff --check` correcto.
+  - Edge Chromium sobre la build de Pages (mock), con Huellitas Osorno (Plata) pidiendo Oro por transferencia, a 1366 y 390 px en claro y oscuro: chip en la portada, aviso con el plan y el monto en Inicio y en Perfil del negocio, y «Ver Suscripción» abre Suscripción. Sin errores de JavaScript ni desbordamiento horizontal.
+
+### Botón de retroceso en la medalla QR del tutor
+
+- Fecha: 2026-12-15.
+- Rama: `efrax2/boton-retroceso-medalla-qr-branch`, creada desde `origin/main`.
+- Archivos modificados: `src/modules/tutor/tutor.tsx`, `src/styles/design-pro.css` y `Agents.md`.
+- Cambio realizado: el modal de la medalla QR del tutor (`QrModal`) ahora incluye un botón de retroceso visible al final, con texto «Volver», ícono `ArrowLeft` oculto para lectores de pantalla y `type="button"`. Cierra el modal con la misma acción que ya usaba la vista (`onClose`), por lo que conserva la restauración de foco y la trampa de teclado de `useModalFocus`. El botón X superior y Escape siguen funcionando.
+- Motivo: dar una salida de retroceso explícita y accesible cuando el tutor despliega la medalla QR, especialmente cómoda en pantallas táctiles.
+- Verificación ejecutada: `npx tsc -b`, `npm run build -- --base=/mockap-petsuite/`, `npm test` (64/64) y `git diff --check`. No se revisó visualmente en navegador a 390 px y 1366 px en claro y oscuro en esta sesión.
+
+### Apartado del asesor: inicio, renovaciones, CRM de prospectos, fichas públicas y demanda local
+
+- Fecha: 2026-12-15.
+- Rama: `arman/asesor-gestion-comercial`, creada desde `origin/main` tras actualizar `main`.
+- Archivos agregados:
+  - Migraciones: `backend/db/migrations/022_crm_prospectos_fichas.sql`, `backend/db/migrations/023_busquedas_explorar.sql`.
+  - Compartidos: `src/shared/prospectos.ts`, `src/shared/demanda.ts`.
+  - API y mock: `backend/api/prospectos.ts`, `backend/api/demanda.ts`, `src/mock/prospectos.ts`, `src/mock/demanda.ts`.
+  - Interfaz: `src/modules/advisor/crm.tsx`.
+- Archivos modificados: `src/shared/permissions.ts`, `src/shared/kpis.ts`, `src/shared/limites.ts`, `src/App.tsx`, `src/modules/admin/admin.tsx`, `src/modules/advisor/advisor.tsx`, `src/modules/directory/explore.tsx`, `src/mock/db.ts`, `src/mock/server.ts`, `src/styles/design-pro.css`, `backend/api/index.ts`, `backend/api/admin.ts`, `backend/api/negocio.ts`, `backend/db/seed.mjs`, `backend/db/demo-presentacion.mjs`, `backend/api/paridad.test.mjs`, `docs/modelo-de-negocio.md` y `AGENTS.md`.
+- Cambio realizado:
+  - **Permisos.** Se agregaron los módulos `prospectos` y `demanda` a `MODULOS_PLATAFORMA` y `PERMISOS_ASESOR`, con su fila en la matriz de `docs/modelo-de-negocio.md`. El menú del asesor suma los grupos «Gestión comercial» (Prospectos, Fichas públicas, Oportunidades) y la vista «Renovaciones»; el administrador mantiene la misma sección ampliada.
+  - **Inicio del asesor.** Se quitó la métrica duplicada de Pymes verificadas en la portada. El resumen `GET /admin/resumen` entrega ahora ingresos de los últimos 6 meses, Pymes por comuna y actividad reciente (mock y API con la misma lógica). El Inicio muestra «Requiere tu atención» con tarjetas clicables hacia cada cola (verificaciones, pagos por confirmar, aprobaciones, ONG, vencimientos, gracia, deuda y, para el administrador, reportes y privacidad), gráficos con datos reales y la lista de últimos movimientos.
+  - **Cartera y renovaciones.** «Pymes y suscripciones» suma búsqueda por nombre/RUT y filtros de plan y comuna. La nueva vista «Renovaciones» usa `/asesor/cobranza` para mostrar pagos en revisión, vencimientos en 14 días, período de gracia, deuda en mora y acciones de derivar a Orcob o cerrar casos.
+  - **CRM de prospectos.** Tablas `prospectos_crm` y `prospecto_gestiones` (migración 022, con RLS) y columnas `pymes.reclamada_por_pyme_id` y `reclamada_en`. Rutas `GET/POST /asesor/prospectos`, `GET/PATCH /asesor/prospectos/:id` y `POST /asesor/prospectos/:id/gestiones` en mock y API, con estados del embudo, plan de interés, próximo seguimiento, observaciones e historial de gestiones. La vista «Prospectos» permite crear, filtrar, abrir la ficha y registrar gestiones; el seed de la demo trae tres prospectos de ejemplo.
+  - **Fichas públicas.** Rutas `GET /asesor/fichas-publicas`, `POST /asesor/fichas-publicas/:id/vincular` y `DELETE /asesor/fichas-publicas/:id`. «Fichas públicas» lista las fichas `origen = 'publica'` sin reclamar, permite crear un prospecto o vincularlas a una Pyme verificada; al vincular se copian los datos faltantes a la cuenta, la ficha deja de mostrarse en Explorar y los prospectos asociados pasan a «Afiliado».
+  - **Demanda local.** Tabla `busquedas_explorar` (migración 023, con RLS) con contadores agregados por día, comuna, rubro y consulta normalizada, sin usuario ni IP. `POST /explorar/busquedas` (público, límite de 120 por cliente y hora) registra búsquedas de Explorar con 900 ms de espera tras escribir; `GET /asesor/demanda` calcula búsquedas y oferta disponible coincidente. La vista «Oportunidades» muestra la brecha por comuna y permite crear un prospecto precargado.
+  - **Demo.** La clave del mock sube a `petsuite-mock-db-v12`; el seed agrega prospectos, gestiones y búsquedas de ejemplo. En `demo-presentacion.mjs` no se cargan esos datos de ejemplo en la base real para no mezclarlos con datos reales.
+- Motivo: el usuario pidió ampliar el apartado del asesor con seguimiento comercial, centro de pendientes, renovaciones, fichas públicas reclamables y demanda local, alineado con el modelo de negocio y la matriz de permisos.
+- Pendiente antes de fusionar: aplicar las migraciones 022 y 023 en la base real con `node --env-file=.env.production.local backend/db/migrate.mjs`. En esta sesión no se tocó la base real. El usuario debe revisar y hacer el commit.
+- Verificación ejecutada:
+  - `npx tsc -b` sin errores y `npm run build -- --base=/mockap-petsuite/` correcto.
+  - `npm run test:cobertura`: 66 de 66 pruebas, 97,58 % de líneas, 89,13 % de ramas y 95,76 % de funciones. La paridad suma los guiones de CRM/fichas y de demanda local con todas las rutas nuevas cubiertas.
+  - Revisión con Edge Chromium sobre la build de Pages (mock) a 1366 px y 390 px en modo oscuro: Inicio, Prospectos, Fichas públicas, Oportunidades, Renovaciones y Pymes y suscripciones; tarjetas de pendientes clicables, gráficos, actividad, modal de prospecto con registro de gestión, filtros de Pymes y modal de prospecto desde demanda. Sin errores de JavaScript ni desbordamiento horizontal. Capturas revisadas de Inicio y Prospectos.
+  - `git diff --check` correcto.
+
 ### Migración 021 aplicada en la base real
 
 - Fecha: 2026-12-15.
@@ -1617,3 +1669,20 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
   - En una transacción que se deshizo: la base acepta una Pregunta con texto y rechaza un Momento sin texto ni foto.
   - En `https://www.petsuite.space`, `/healthz` responde `"base":"ok"`, y `GET /comunas`, `/pymes`, `/ongs` y `/adopciones` responden 200. No se probó el muro con sesión.
   - No cambia código: no se ejecutaron `npx tsc -b`, la build ni `npm test`. `git diff --check` correcto.
+
+### Migraciones 022 y 023 aplicadas en la base real
+
+- Fecha: 2026-12-15.
+- Rama: `patricioampuero/migracion-021-base-real`, con `origin/main` fusionado.
+- Archivos modificados: `Agents.md` y `docs/incidentes/2026-11-09-migraciones-despues-de-fusionar.md`. No se modificó código.
+- Cambio realizado:
+  - Se aplicaron la 022 (CRM de prospectos y fichas reclamadas) y la 023 (búsquedas de Explorar) con `node --env-file=.env.production.local backend/db/migrate.mjs`.
+  - El PR #23 se fusionó a las 22:27 sin aplicarlas, aunque su entrada de la bitácora las dejaba pendientes. `PYME` (`backend/api/negocio.ts`) ahora lee `pymes.reclamada_por_pyme_id`, así que respondían error del servidor Explorar (`GET /pymes`), Cobranza del asesor y las demás rutas que leen negocios. Se resolvió cerca de las 22:40.
+  - El informe de incidente suma esta repetición y una acción: que un PR con migraciones necesite la aprobación de quien tiene la base real.
+- Motivo: el usuario pidió revisar los cambios del equipo, y un integrante informó el error en Cobranza.
+- Verificación ejecutada:
+  - Antes: 17 migraciones (hasta la 021), sin las tablas `prospectos_crm`, `prospecto_gestiones` y `busquedas_explorar` ni las columnas `reclamada_*`, y `GET /pymes` respondía 500.
+  - Después: 19 migraciones, con las tres tablas y las dos columnas. Una segunda ejecución respondió «La base ya está al día».
+  - En una transacción que se deshizo: las consultas de Cobranza, del resumen del asesor y de Explorar responden, y se pueden insertar una búsqueda y un prospecto. Después del rollback, las dos tablas quedaron vacías.
+  - En `https://www.petsuite.space`, `/healthz`, `GET /pymes`, `/comunas`, `/ongs` y `/adopciones` responden 200. No se probó Cobranza con una sesión de asesor.
+  - Sobre la rama con `main` fusionado: `npx tsc -b` sin errores y `npm test` 66 de 66.

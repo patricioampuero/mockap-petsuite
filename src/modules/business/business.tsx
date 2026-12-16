@@ -6,6 +6,7 @@ import { api, clp, errorText, fechaCorta, fechaLarga, hoy, modoDemo, ofertaVigen
 import { instruccionesTransferencia } from '../../shared/pagos'
 import { BusinessProfile } from './business-profile'
 import { BusinessContacts } from './business-contacts'
+import { AvisoPagoPendiente, ChipPagoPendiente } from './pago-pendiente'
 import { Branches, Team } from './team'
 import { AdsManager, PymeAgreements } from '../promotions/promotions'
 import { PlanBadge, PlanGrid, UsageMeters } from '../plans/plans-ui'
@@ -170,7 +171,7 @@ export function BusinessArea({ active, setActive }: { active: string; setActive?
   // Sin el módulo de la vista, el integrante ve el Inicio (el menú ya oculta lo que no tiene).
   const modulo = vistaModulo[active]
   if (modulo && !pyme.permisos.includes(modulo)) return <section className="page role-page"><PermissionState description="Tu rol en la Pyme no tiene acceso a este módulo. Pide permisos al dueño del negocio." /></section>
-  if (active === 'business-profile') return pyme.sucursal ? <Branches pyme={pyme} /> : <BusinessProfile pyme={pyme} onSaved={reload} />
+  if (active === 'business-profile') return pyme.sucursal ? <Branches pyme={pyme} /> : <BusinessProfile pyme={pyme} onSaved={reload} aviso={<AvisoPagoPendiente pyme={pyme} onSubscription={setActive ? () => setActive('subscription') : undefined} />} />
   if (active === 'documents') return pyme.rol_interno === 'dueno' ? <BusinessDocuments pyme={pyme} onChange={reload} /> : <section className="page role-page"><PermissionState description="Los documentos de validación los gestiona el dueño del negocio." /></section>
   if (active === 'branches') return <Branches pyme={pyme} />
   if (active === 'catalog') return <Catalog pyme={pyme} />
@@ -180,10 +181,10 @@ export function BusinessArea({ active, setActive }: { active: string; setActive?
   if (active === 'agreements') return <PymeAgreements pyme={pyme} />
   if (active === 'metrics') return <MetricsView pyme={pyme} />
   if (active === 'subscription') return <Subscription pyme={pyme} onChange={reload} />
-  return <Overview pyme={pyme} onDocuments={setActive ? () => setActive('documents') : undefined} />
+  return <Overview pyme={pyme} onDocuments={setActive ? () => setActive('documents') : undefined} onSubscription={setActive ? () => setActive('subscription') : undefined} />
 }
 
-function Overview({ pyme, onDocuments }: { pyme: MiPyme; onDocuments?: () => void }) {
+function Overview({ pyme, onDocuments, onSubscription }: { pyme: MiPyme; onDocuments?: () => void; onSubscription?: () => void }) {
   const [m, setM] = useState<Metricas | null>(null)
   const veMetricas = pyme.permisos.includes('metricas')
   useEffect(() => { if (veMetricas) api<Metricas>(`/pymes/${pyme.id}/metricas`).then(setM).catch(() => setM(null)) }, [pyme.id, veMetricas])
@@ -195,12 +196,13 @@ function Overview({ pyme, onDocuments }: { pyme: MiPyme; onDocuments?: () => voi
     <ProfileCover eyebrow={dueno ? 'TU NEGOCIO EN PETSUITE' : `${pyme.rol_interno === 'jefe_local' ? 'JEFE DE LOCAL' : 'EQUIPO'} · ${pyme.sucursal?.nombre.toUpperCase() ?? 'CASA MATRIZ'}`} title={pyme.nombre_comercial}
       subtitle={dueno ? 'Tu vitrina en el directorio: plan, sucursales, equipo, catálogo, publicidad y convenios con ONG.' : `Puedes usar: ${pyme.permisos.map(p => moduloLabel[p]).join(', ')}.`}
       image={rubroFoto[pyme.rubro] || rubroFoto.otro}
-      badges={<><PlanBadge plan={pyme.plan} /><span className={verificada ? 'chip chip-ok' : 'chip chip-warn'}>{verificada && <BadgeCheck size={13} />} {estadoTexto[pyme.estado_verificacion]}</span><span className="chip">{rubroTexto[pyme.rubro] || pyme.rubro}</span></>}
+      badges={<><PlanBadge plan={pyme.plan} /><span className={verificada ? 'chip chip-ok' : 'chip chip-warn'}>{verificada && <BadgeCheck size={13} />} {estadoTexto[pyme.estado_verificacion]}</span><span className="chip">{rubroTexto[pyme.rubro] || pyme.rubro}</span><ChipPagoPendiente pyme={pyme} /></>}
       stats={[{ label: 'Ítems en catálogo', value: pyme.uso.items }, { label: pyme.uso.sucursales === 1 ? 'Local' : 'Locales', value: pyme.uso.sucursales }, { label: 'Cuentas de equipo', value: pyme.uso.usuarios }, { label: 'Ofertas vigentes', value: pyme.uso.ofertas }]} />
     <StatusBanner pyme={pyme} onDocuments={onDocuments} />
     <PlanAlert pyme={pyme} />
+    <AvisoPagoPendiente pyme={pyme} onSubscription={onSubscription} />
     {veMetricas && <div className="business-stats"><Metric icon={Eye} label="Visitas al perfil" value={String(t?.visita_perfil ?? 0)} trend={t && a ? comparar(t.visita_perfil, a.visita_perfil) : 'Últimos 30 días'} /><Metric icon={Package} tone="info" label="Vistas de productos" value={String(t?.vista_item ?? 0)} trend={t && a ? comparar(t.vista_item, a.vista_item) : 'Últimos 30 días'} /><Metric icon={MousePointerClick} tone="warm" label="Clics de contacto" value={String((t?.clic_contacto ?? 0) + (t?.clic_whatsapp ?? 0))} trend={t && a ? comparar(t.clic_contacto + t.clic_whatsapp, a.clic_contacto + a.clic_whatsapp) : 'Últimos 30 días'} /></div>}
-    <div className="business-activity plan-overview"><div className="plan-overview-head"><div><p className="eyebrow">TU PLAN</p><h2><PlanBadge plan={pyme.plan} /> {pyme.plan.precio_mensual_clp ? `${clp(pyme.plan.precio_mensual_clp)} al mes` : 'Sin costo'}</h2><p>{pyme.suscripcion && pyme.dias_mora === 0 ? `Vigente hasta el ${fechaLarga(pyme.suscripcion.fin)}. Tarifa plana, sin comisiones por venta.` : pyme.plan.codigo === 'gratis' ? 'Apareces en el directorio con lo esencial. Sube de plan para sumar sucursales, equipo, ofertas, publicidad y convenios.' : ''}{pyme.solicitud_pendiente ? ' Tienes un pago en revisión.' : ''}</p></div>{dueno && siguiente && <div className="plan-upsell"><Crown size={18} aria-hidden="true" /><span>Con <strong>{siguiente.nombre}</strong> ({clp(siguiente.precio_mensual_clp)}/mes) tendrías {siguiente.limites.items} ítems, {siguiente.limites.sucursales} {siguiente.limites.sucursales === 1 ? 'sucursal' : 'sucursales'} y {siguiente.limites.usuarios} cuentas de equipo.</span></div>}</div>
+    <div className="business-activity plan-overview"><div className="plan-overview-head"><div><p className="eyebrow">TU PLAN</p><h2><PlanBadge plan={pyme.plan} /> {pyme.plan.precio_mensual_clp ? `${clp(pyme.plan.precio_mensual_clp)} al mes` : 'Sin costo'}</h2><p>{pyme.suscripcion && pyme.dias_mora === 0 ? `Vigente hasta el ${fechaLarga(pyme.suscripcion.fin)}. Tarifa plana, sin comisiones por venta.` : pyme.plan.codigo === 'gratis' ? 'Apareces en el directorio con lo esencial. Sube de plan para sumar sucursales, equipo, ofertas, publicidad y convenios.' : ''}</p></div>{dueno && siguiente && <div className="plan-upsell"><Crown size={18} aria-hidden="true" /><span>Con <strong>{siguiente.nombre}</strong> ({clp(siguiente.precio_mensual_clp)}/mes) tendrías {siguiente.limites.items} ítems, {siguiente.limites.sucursales} {siguiente.limites.sucursales === 1 ? 'sucursal' : 'sucursales'} y {siguiente.limites.usuarios} cuentas de equipo.</span></div>}</div>
       <UsageMeters plan={pyme.plan} uso={pyme.uso} />
       {m && m.ofertas_vigentes > 0 && <p><span className="chip chip-warn"><Tag size={13} /> {m.ofertas_vigentes} {m.ofertas_vigentes === 1 ? 'oferta vigente' : 'ofertas vigentes'}</span></p>}</div></section>
 }

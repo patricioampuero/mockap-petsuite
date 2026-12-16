@@ -36,6 +36,11 @@ export async function prepararDemo(db, clave) {
   // La bandeja del mock menciona las claves de la demo, y la cobranza la deriva el asesor: no se cargan.
   db.correos = []
   db.casos_cobranza = []
+  // El CRM de ejemplo tiene responsable asesor y la demanda local son búsquedas agregadas globales: no se cargan
+  // en la base real para no dejar datos de demostración mezclados con los reales.
+  db.prospectos_crm = []
+  db.prospecto_gestiones = []
+  db.busquedas_explorar = []
 
   // Un negocio en verificación, sin documentos, para mostrar en vivo la subida y la revisión de documentos.
   const base = db.usuarios.find(u => u.rol === 'pyme')
