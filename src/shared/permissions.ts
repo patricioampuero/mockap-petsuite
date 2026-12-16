@@ -6,7 +6,7 @@ export type Rol = 'tutor' | 'ong' | 'pyme' | 'jefe_local' | 'clinico' | 'asesor'
 // Módulos de una Pyme (tenant). El dueño los tiene todos salvo Pacientes, que es del personal clínico.
 export const MODULOS_PYME = ['perfil', 'sucursales', 'catalogo', 'contactos', 'metricas', 'equipo', 'publicidad', 'convenios', 'suscripcion', 'pacientes'] as const
 // Módulos de plataforma: el asesor gestiona cuentas comerciales; el administrador además usuarios, moderación y privacidad.
-export const MODULOS_PLATAFORMA = ['cuentas', 'aprobaciones', 'cobranza', 'correos', 'usuarios', 'moderacion', 'privacidad'] as const
+export const MODULOS_PLATAFORMA = ['cuentas', 'aprobaciones', 'cobranza', 'correos', 'prospectos', 'demanda', 'usuarios', 'moderacion', 'privacidad'] as const
 
 export type ModuloPyme = typeof MODULOS_PYME[number]
 export type ModuloPlataforma = typeof MODULOS_PLATAFORMA[number]
@@ -15,7 +15,7 @@ export type Modulo = ModuloPyme | ModuloPlataforma
 export const moduloLabel: Record<Modulo, string> = {
   perfil: 'Perfil del negocio', sucursales: 'Sucursales', catalogo: 'Catálogo', contactos: 'Consultas de clientes', metricas: 'Métricas', equipo: 'Equipo y permisos',
   publicidad: 'Publicidad', convenios: 'Convenios y cupones', suscripcion: 'Suscripción y pagos', pacientes: 'Pacientes (Ficha Única)',
-  cuentas: 'Cuentas Pyme y ONG', aprobaciones: 'Aprobaciones', cobranza: 'Cobranza (Orcob)', correos: 'Correos enviados', usuarios: 'Usuarios', moderacion: 'Moderación', privacidad: 'Privacidad (Ley 21.719)',
+  cuentas: 'Cuentas Pyme y ONG', aprobaciones: 'Aprobaciones', cobranza: 'Cobranza (Orcob)', correos: 'Correos enviados', prospectos: 'Prospectos y seguimiento', demanda: 'Demanda local', usuarios: 'Usuarios', moderacion: 'Moderación', privacidad: 'Privacidad (Ley 21.719)',
 }
 
 export const rolLabel: Record<Rol, string> = {
@@ -32,7 +32,7 @@ export const ROLES_EQUIPO = {
 export type RolEquipo = keyof typeof ROLES_EQUIPO
 
 export const PERMISOS_DUENO: ModuloPyme[] = MODULOS_PYME.filter(m => m !== 'pacientes')
-export const PERMISOS_ASESOR: ModuloPlataforma[] = ['cuentas', 'aprobaciones', 'cobranza', 'correos']
+export const PERMISOS_ASESOR: ModuloPlataforma[] = ['cuentas', 'aprobaciones', 'cobranza', 'correos', 'prospectos', 'demanda']
 export const PERMISOS_ADMIN: ModuloPlataforma[] = [...MODULOS_PLATAFORMA]
 
 export const puede = (permisos: readonly string[] | undefined, modulo: Modulo) => !!permisos?.includes(modulo)

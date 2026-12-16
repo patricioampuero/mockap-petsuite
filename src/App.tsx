@@ -42,8 +42,8 @@ const roleMenus: Record<ApiRole, readonly MenuEntry[]> = {
   pyme: menuEmpresa('Perfil del negocio', true),
   jefe_local: menuEmpresa('Perfil del local', false),
   clinico: [['Inicio', 'clinical-home'], { grupo: 'Atención', icono: Stethoscope, items: [['Pacientes', 'patients', 'pacientes'], ['Mensajes', 'contacts', 'contactos']] }, ['Configuración', 'settings']],
-  asesor: [['Inicio', 'admin-home'], { grupo: 'Cuentas', icono: Building2, items: [['Pymes y suscripciones', 'subscriptions', 'cuentas'], ['ONG', 'ongs', 'cuentas'], ['Crear cuentas', 'accounts', 'cuentas']] }, { grupo: 'Gestión', icono: ClipboardCheck, items: [['Aprobaciones', 'approvals', 'aprobaciones'], ['Cobranza', 'collections', 'cobranza'], ['Correos', 'emails', 'correos']] }, ['Configuración', 'settings']],
-  admin: [['Inicio', 'admin-home'], { grupo: 'Comunidad', icono: Users, items: [['Usuarios', 'users', 'usuarios'], ['Moderación', 'moderation', 'moderacion']] }, { grupo: 'Cuentas comerciales', icono: Building2, items: [['Pymes y suscripciones', 'subscriptions', 'cuentas'], ['ONG', 'ongs', 'cuentas'], ['Aprobaciones', 'approvals', 'aprobaciones'], ['Cobranza', 'collections', 'cobranza']] }, { grupo: 'Cumplimiento', icono: Lock, items: [['Privacidad', 'privacy-admin', 'privacidad'], ['Correos', 'emails', 'correos']] }, ['Configuración', 'settings']],
+  asesor: [['Inicio', 'admin-home'], { grupo: 'Cuentas', icono: Building2, items: [['Pymes y suscripciones', 'subscriptions', 'cuentas'], ['Renovaciones', 'renewals', 'cobranza'], ['ONG', 'ongs', 'cuentas'], ['Crear cuentas', 'accounts', 'cuentas']] }, { grupo: 'Gestión comercial', icono: Briefcase, items: [['Prospectos', 'prospects', 'prospectos'], ['Fichas públicas', 'public-fichas', 'prospectos'], ['Oportunidades', 'demand', 'demanda']] }, { grupo: 'Gestión', icono: ClipboardCheck, items: [['Aprobaciones', 'approvals', 'aprobaciones'], ['Cobranza', 'collections', 'cobranza'], ['Correos', 'emails', 'correos']] }, ['Configuración', 'settings']],
+  admin: [['Inicio', 'admin-home'], { grupo: 'Comunidad', icono: Users, items: [['Usuarios', 'users', 'usuarios'], ['Moderación', 'moderation', 'moderacion']] }, { grupo: 'Cuentas comerciales', icono: Building2, items: [['Pymes y suscripciones', 'subscriptions', 'cuentas'], ['Renovaciones', 'renewals', 'cobranza'], ['ONG', 'ongs', 'cuentas'], ['Aprobaciones', 'approvals', 'aprobaciones'], ['Cobranza', 'collections', 'cobranza']] }, { grupo: 'Gestión comercial', icono: Briefcase, items: [['Prospectos', 'prospects', 'prospectos'], ['Fichas públicas', 'public-fichas', 'prospectos'], ['Oportunidades', 'demand', 'demanda']] }, { grupo: 'Cumplimiento', icono: Lock, items: [['Privacidad', 'privacy-admin', 'privacidad'], ['Correos', 'emails', 'correos']] }, ['Configuración', 'settings']],
 }
 
 // Quita las vistas sin permiso; una sección vacía desaparece y una de una sola opción se muestra suelta.
@@ -67,6 +67,7 @@ const navIcons: Record<string, typeof House> = {
   'clinical-home': House, patients: Stethoscope, 'admin-home': House, users: Users, moderation: ShieldCheck, subscriptions: CreditCard,
   adoption: Heart, 'ong-home': House, 'ong-profile': FileUser, animals: PawPrint, 'ong-agreements': BadgePercent, 'ong-ads': Megaphone, ongs: ShieldCheck,
   approvals: ClipboardCheck, collections: Landmark, accounts: UserPlus, emails: Mail, 'privacy-admin': Lock,
+  renewals: CreditCard, prospects: Briefcase, 'public-fichas': FileCheck, demand: ChartColumn,
 }
 
 
@@ -226,7 +227,7 @@ function App() {
         {active !== 'settings' && user.rol === 'tutor' && <TutorArea active={active} setActive={setActive} name={user.nombre} fotoUrl={user.fotoUrl} />}
         {active !== 'settings' && (user.rol === 'pyme' || user.rol === 'jefe_local') && <BusinessArea active={active} setActive={ir} />}
         {active !== 'settings' && user.rol === 'clinico' && <ClinicalArea active={active} />}
-        {active !== 'settings' && (user.rol === 'admin' || user.rol === 'asesor') && <AdminArea active={active} rol={user.rol} />}
+        {active !== 'settings' && (user.rol === 'admin' || user.rol === 'asesor') && <AdminArea active={active} rol={user.rol} setActive={ir} />}
         {active !== 'settings' && user.rol === 'ong' && <OngArea active={active} />}
         {active === 'settings' && <div className="settings-workspace"><TabbedSettingsView onProfileUpdated={perfilActualizado} theme={theme} setTheme={setTheme} mode={mode} setMode={setMode} brightness={brightness} setBrightness={setBrightness} onLogout={logout} /><section className="settings-card profile-session-card"><div><p className="eyebrow">SESIÓN</p><h2>Salir de PetSuite</h2><p className="muted">Cierra la sesión de este dispositivo.</p></div><button type="button" className="secondary" onClick={logout}>Cerrar sesión</button></section></div>}
       </main>

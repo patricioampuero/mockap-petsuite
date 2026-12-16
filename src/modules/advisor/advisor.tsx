@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Mail, Send, ShieldCheck, X } from 'lucide-react'
+import { CalendarClock, Check, Mail, Send, ShieldCheck, Wallet, X } from 'lucide-react'
 import { api, clp, errorText, fechaLarga, modoDemo, type Comuna } from '../../shared/api'
 import { DIAS_DERIVAR_COBRANZA, DIAS_GRACIA } from '../plans/plans'
 import type { OngPerfil } from '../ong/ong-profile'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/feedback'
+import { Metric } from '../../shared/metric'
 
 // ---------- Aprobaciones: banners, perfiles de ONG y convenios ----------
 type BannerRev = { id: string; titulo: string; texto: string; tono: string; autor: string; autor_tipo: 'pyme' | 'ong'; ubicacion: string; comuna: string; desde: string; hasta: string; plan: string }
@@ -43,8 +44,45 @@ export function Approvals() {
 }
 
 // ---------- Cobranza con Orcob ----------
-type Cobranza = { pyme_id: string; nombre_comercial: string; rut_empresa: string; plan: string; plan_vigente: string; fin: string; dias_mora: number; monto_clp: number; estado: 'al_dia' | 'en_gracia' | 'degradada' | 'derivada'; pago_pendiente: boolean; derivable: boolean; caso: { id: string; id_caso: string; derivado_en: string } | null }
+export type Cobranza = { pyme_id: string; nombre_comercial: string; rut_empresa: string; plan: string; plan_vigente: string; fin: string; dias_mora: number; monto_clp: number; estado: 'al_dia' | 'en_gracia' | 'degradada' | 'derivada'; pago_pendiente: boolean; derivable: boolean; caso: { id: string; id_caso: string; derivado_en: string } | null }
 const estadoCobro = { al_dia: 'Al día', en_gracia: 'En gracia', degradada: 'Bajó a Gratis', derivada: 'En cobranza Orcob' }
+
+/** Días desde hoy (UTC) hasta una fecha AAAA-MM-DD; negativo si ya venció. */
+const diasHasta = (fecha: string) => Math.round((Date.parse(`${fecha}T12:00:00Z`) - Date.parse(`${new Date().toISOString().slice(0, 10)}T12:00:00Z`)) / 86_400_000)
+
+// ---------- Renovaciones y vencimientos ----------
+// Próximos vencimientos, periodo de gracia, pagos por confirmar y deuda derivable, sobre la misma cartera de Cobranza.
+export function Renewals({ onOpenPymes, onOpenCollections }: { onOpenPymes: () => void; onOpenCollections: () => void }) {
+  const [rows, setRows] = useState<Cobranza[] | null>(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const load = useCallback(() => api<Cobranza[]>('/asesor/cobranza').then(value => { setRows(value); setError('') }).catch(e => setError(errorText(e))), [])
+  useEffect(() => { void load() }, [load])
+  const derivar = async (c: Cobranza) => {
+    if (!window.confirm(`¿Derivar a Orcob la deuda de ${c.nombre_comercial} (${clp(c.monto_clp)}, ${c.dias_mora} días)? Se enviarán solo RUT, nombre, correo de contacto, monto, periodo y días de mora.`)) return
+    setError(''); setNotice('')
+    try { const caso = await api<{ id_caso: string }>(`/asesor/cobranza/${c.pyme_id}/derivar`, { method: 'POST' }); setNotice(`Caso ${caso.id_caso} creado en Orcob. Avisamos a la Pyme por correo.`); await load() } catch (e) { setError(errorText(e)) }
+  }
+  const cerrar = async (c: Cobranza, estado: 'pagado' | 'cerrado') => { if (!c.caso) return; try { await api(`/asesor/cobranza/casos/${c.caso.id}`, { method: 'PATCH', body: { estado } }); await load() } catch (e) { setError(errorText(e)) } }
+  const enRevision = rows?.filter(c => c.pago_pendiente) ?? []
+  const porVencer = rows?.filter(c => !c.pago_pendiente && c.estado === 'al_dia' && diasHasta(c.fin) <= 14) ?? []
+  const enGracia = rows?.filter(c => c.estado === 'en_gracia') ?? []
+  const enMora = rows?.filter(c => c.dias_mora > 0) ?? []
+  const deuda = enMora.reduce((n, c) => n + c.monto_clp, 0)
+  const ordenadas = rows?.slice().sort((a, b) => Number(b.pago_pendiente) - Number(a.pago_pendiente) || b.dias_mora - a.dias_mora || diasHasta(a.fin) - diasHasta(b.fin) || a.nombre_comercial.localeCompare(b.nombre_comercial, 'es')) ?? []
+  return <section className="page admin-page"><div className="page-title"><div><p className="eyebrow">SUSCRIPCIONES</p><h1>Renovaciones</h1><p className="muted">Revisa los pagos por confirmar, las suscripciones que vencen pronto, las que están en los {DIAS_GRACIA} días de gracia y las deudas derivables a Orcob.</p></div></div>
+    {error && !rows && <ErrorState message={error} onRetry={() => void load()} />}{error && rows && <p className="form-error" role="alert">{error}</p>}{notice && <p className="save-message" role="status">{notice}</p>}
+    {!rows && !error && <LoadingState label="Cargando renovaciones" />}
+    {rows && <>
+      <div className="admin-metrics"><Metric icon={Wallet} tone="warm" label="Pagos en revisión" value={String(enRevision.length)} trend="Transferencias por confirmar" /><Metric icon={CalendarClock} tone="info" label="Vencen en 14 días" value={String(porVencer.length)} trend="Contacta a la Pyme para renovar" /><Metric icon={CalendarClock} tone="warm" label="En periodo de gracia" value={String(enGracia.length)} trend={`Después de ${DIAS_GRACIA} días pasan a Gratis`} /><Metric icon={ShieldCheck} tone="success" label="Deuda en mora" value={clp(deuda)} trend={`${enMora.length} Pymes con días de atraso`} /></div>
+      <div className="admin-table-card user-table polished-user-table suite-table"><div className="user-table-head"><span>PYME</span><span>VENCIMIENTO</span><span>ESTADO</span><span>ACCIÓN</span></div>
+        {ordenadas.map(c => { const dias = diasHasta(c.fin), porVencerEsta = !c.pago_pendiente && c.estado === 'al_dia' && dias <= 14
+          return <div className="user-row" key={c.pyme_id}><div className="avatar">{c.nombre_comercial.slice(0, 2).toUpperCase()}</div><div className="user-identity"><strong>{c.nombre_comercial}</strong><small>{c.rut_empresa} · plan {c.plan} · rige {c.plan_vigente}</small>{c.caso && <small>Caso {c.caso.id_caso} desde {fechaLarga(c.caso.derivado_en)}</small>}</div><span className="user-role">{fechaLarga(c.fin)}<br /><small>{dias < 0 ? `Venció hace ${-dias} días` : dias === 0 ? 'Vence hoy' : `En ${dias} días`}</small></span><span className={`user-status ${c.pago_pendiente || c.estado !== 'al_dia' ? 'suspendido' : 'activo'}`}>{c.pago_pendiente ? 'Pago en revisión' : estadoCobro[c.estado]}{c.dias_mora ? ` · ${c.dias_mora} días · ${clp(c.monto_clp)}` : ''}{porVencerEsta ? ' · por vencer' : ''}</span>
+          <div>{c.pago_pendiente && <button className="primary" onClick={onOpenPymes}><Check size={15} /> Revisar pago</button>}{c.derivable && <button className="primary" onClick={() => derivar(c)}><Send size={15} /> Derivar a Orcob</button>}{c.caso && <><button className="secondary" onClick={() => cerrar(c, 'pagado')}>Marcar pagado</button><button className="text-button" onClick={() => cerrar(c, 'cerrado')}>Cerrar caso</button></>}{!c.pago_pendiente && !c.derivable && !c.caso && (c.estado === 'en_gracia' || c.estado === 'degradada') && <button className="secondary" onClick={onOpenCollections}>Ver en cobranza</button>}</div></div> })}
+        {ordenadas.length === 0 && <EmptyState title="Sin suscripciones activas" description="Cuando una Pyme tenga un plan pagado o por vencer aparecerá aquí." action="Actualizar" onAction={() => void load()} />}</div>
+    </>}
+  </section>
+}
 
 export function Collections() {
   const [rows, setRows] = useState<Cobranza[] | null>(null)
