@@ -56,7 +56,7 @@ Estas reglas resumen errores que ya ocurrieron. Léelas antes de cada tarea.
 - Toda ruta o regla nueva o modificada se implementa a la vez en `src/mock/` y en `backend/api/`, con un paso en el guion de `backend/api/paridad.test.mjs`. La prueba de cobertura falla si una ruta queda sin guion.
 - Una tarea «solo frontend» no toca `src/mock/` ni `backend/`. Si necesita un dato nuevo, se anota como dependencia.
 - Las respuestas públicas (QR, adopciones, ONG) son lista blanca: nunca datos del tutor, medicamentos, historial ni ids internos. Un id interno solo se devuelve al dueño del recurso.
-- La estructura de la base cambia solo con migraciones nuevas en `backend/db/migrations/`, nunca desde el panel de Supabase. Aplica la migración en la base real antes de fusionar en `main`, porque la fusión publica la versión nueva al instante. La descripción del PR dice qué migraciones necesita y si ya están aplicadas en la base real ([incidente del 2026-11-09](docs/incidentes/2026-11-09-migraciones-despues-de-fusionar.md)).
+- La estructura de la base cambia solo con migraciones nuevas en `backend/db/migrations/`, nunca desde el panel de Supabase. Aplica la migración en la base real antes de fusionar en `main`, porque la fusión publica la versión nueva al instante. La descripción del PR dice qué migraciones necesita y si ya están aplicadas en la base real ([incidente del 2026-11-09](docs/incidentes/2026-11-09-migraciones-despues-de-fusionar.md)). Si no tienes la conexión de la base real, no fusiones un PR con migraciones: pide a quien la tenga que la aplique y espera su confirmación.
 - Una ruta pública que acepta contraseñas, envía correos o deja mensajes a otra persona debe tener su límite en `src/shared/limites.ts`, que comparten el mock y el API.
 - La base es compartida: `npm run db:seed -- --reset` borra los datos de todo el equipo. No lo uses sin avisar.
 - `.env` nunca se sube al repositorio ni se pega en el chat.
@@ -78,7 +78,7 @@ Estas reglas resumen errores que ya ocurrieron. Léelas antes de cada tarea.
 PetSuite dejó de ser solo una demostración. La demo, con el mock y la clave `petsuite123`, sigue en GitHub Pages; la versión real usa otra base.
 
 - La base real no tiene cuentas demo: nunca ejecutes `npm run db:seed` en ella. La única excepción son las cuentas temporales `@demo.petsuite.space` de `backend/db/demo-presentacion.mjs`, para presentar el proyecto; se quitan con `--quitar --aplicar` apenas termina la presentación. El administrador y los asesores se crean con `backend/db/crear-admin.mjs` (`npm run db:crear-admin` y `npm run db:crear-asesor`).
-- `.env` contiene la conexión configurada para este equipo y `npm run db:*` la lee; verifica a qué base apunta antes de migrar o ejecutar otros comandos. En este equipo el usuario indicó que corresponde a la base real. Si se usa `.env.production.local`, sus comandos se ejecutan con `node --env-file=.env.production.local backend/db/<script>.mjs`. Ambos archivos están ignorados por Git.
+- `.env` contiene la conexión configurada en cada computador y `npm run db:*` la lee; verifica a qué base apunta antes de migrar o ejecutar otros comandos. Si responde «tenant/user not found», es la base de la demo, que está pausada, no la real. La base real está en `.env.production.local` (hoy solo la tiene Patricio) y sus comandos se ejecutan con `node --env-file=.env.production.local backend/db/<script>.mjs`. Ambos archivos están ignorados por Git.
 - La versión real se publica en Vercel: frontend y API en un mismo proyecto, con `npm run build:vercel`. Las variables de la base van solo en el entorno Production, para que las vistas previas de los PR no la toquen. La atención HTTP está en `backend/http.mjs`, compartida por el servidor local y la función.
 - Ninguna clave viaja por correo. Las cuentas que crea una Pyme o un asesor reciben una invitación para crear la suya.
 - Los enlaces de confirmación, recuperación e invitación sirven una sola vez, vencen y se guardan como SHA-256. Al enviarlos con `enviarCorreo`, pasa el enlace como `privado`: con Resend configurado, la bandeja guarda el correo sin él.
@@ -1652,3 +1652,37 @@ Cada entrada va al final del archivo, bajo el encabezado `## AAAA-MM-DD` de su d
   - `npm run test:cobertura`: 66 de 66 pruebas, 97,58 % de líneas, 89,13 % de ramas y 95,76 % de funciones. La paridad suma los guiones de CRM/fichas y de demanda local con todas las rutas nuevas cubiertas.
   - Revisión con Edge Chromium sobre la build de Pages (mock) a 1366 px y 390 px en modo oscuro: Inicio, Prospectos, Fichas públicas, Oportunidades, Renovaciones y Pymes y suscripciones; tarjetas de pendientes clicables, gráficos, actividad, modal de prospecto con registro de gestión, filtros de Pymes y modal de prospecto desde demanda. Sin errores de JavaScript ni desbordamiento horizontal. Capturas revisadas de Inicio y Prospectos.
   - `git diff --check` correcto.
+
+### Migración 021 aplicada en la base real
+
+- Fecha: 2026-12-15.
+- Rama: `patricioampuero/migracion-021-base-real`, creada desde `origin/main`.
+- Archivos modificados: `Agents.md` y `docs/incidentes/2026-11-09-migraciones-despues-de-fusionar.md`. La base real se cambió con una migración que ya estaba en `main`; no se modificó código.
+- Cambio realizado:
+  - Se aplicó la 021 (categorías libres del muro) con `node --env-file=.env.production.local backend/db/migrate.mjs`.
+  - El PR #15 la fusionó sin aplicarla: desde ese computador `.env` apuntaba a la base de la demo, que está pausada. Desde entonces, publicar en el muro con Pregunta, Donación, Hogar temporal, Jornada solidaria, Momentos o General respondía error del servidor, porque la base rechazaba el tipo.
+  - Reglas: quien no tiene la conexión de la base real no fusiona un PR con migraciones, y la regla de `.env` explica cómo saber si apunta a la demo. El informe de incidente de las migraciones suma esta repetición.
+- Motivo: el usuario informó errores del servidor después de los cambios del equipo.
+- Verificación ejecutada:
+  - Antes, en una transacción de solo lectura: 16 migraciones (hasta la 020) y 34 publicaciones, todas de tipos anteriores, que cumplen la restricción nueva.
+  - Después: 17 migraciones, con `publicaciones_libres_contenido`. Una segunda ejecución respondió «La base ya está al día».
+  - En una transacción que se deshizo: la base acepta una Pregunta con texto y rechaza un Momento sin texto ni foto.
+  - En `https://www.petsuite.space`, `/healthz` responde `"base":"ok"`, y `GET /comunas`, `/pymes`, `/ongs` y `/adopciones` responden 200. No se probó el muro con sesión.
+  - No cambia código: no se ejecutaron `npx tsc -b`, la build ni `npm test`. `git diff --check` correcto.
+
+### Migraciones 022 y 023 aplicadas en la base real
+
+- Fecha: 2026-12-15.
+- Rama: `patricioampuero/migracion-021-base-real`, con `origin/main` fusionado.
+- Archivos modificados: `Agents.md` y `docs/incidentes/2026-11-09-migraciones-despues-de-fusionar.md`. No se modificó código.
+- Cambio realizado:
+  - Se aplicaron la 022 (CRM de prospectos y fichas reclamadas) y la 023 (búsquedas de Explorar) con `node --env-file=.env.production.local backend/db/migrate.mjs`.
+  - El PR #23 se fusionó a las 22:27 sin aplicarlas, aunque su entrada de la bitácora las dejaba pendientes. `PYME` (`backend/api/negocio.ts`) ahora lee `pymes.reclamada_por_pyme_id`, así que respondían error del servidor Explorar (`GET /pymes`), Cobranza del asesor y las demás rutas que leen negocios. Se resolvió cerca de las 22:40.
+  - El informe de incidente suma esta repetición y una acción: que un PR con migraciones necesite la aprobación de quien tiene la base real.
+- Motivo: el usuario pidió revisar los cambios del equipo, y un integrante informó el error en Cobranza.
+- Verificación ejecutada:
+  - Antes: 17 migraciones (hasta la 021), sin las tablas `prospectos_crm`, `prospecto_gestiones` y `busquedas_explorar` ni las columnas `reclamada_*`, y `GET /pymes` respondía 500.
+  - Después: 19 migraciones, con las tres tablas y las dos columnas. Una segunda ejecución respondió «La base ya está al día».
+  - En una transacción que se deshizo: las consultas de Cobranza, del resumen del asesor y de Explorar responden, y se pueden insertar una búsqueda y un prospecto. Después del rollback, las dos tablas quedaron vacías.
+  - En `https://www.petsuite.space`, `/healthz`, `GET /pymes`, `/comunas`, `/ongs` y `/adopciones` responden 200. No se probó Cobranza con una sesión de asesor.
+  - Sobre la rama con `main` fusionado: `npx tsc -b` sin errores y `npm test` 66 de 66.
