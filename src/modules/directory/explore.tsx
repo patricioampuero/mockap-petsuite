@@ -138,6 +138,22 @@ export function ExplorePage({ hash }: { hash: string }) {
 
   const resultados = useMemo(() => pymes ? buscar(pymes, f).filter(p => !abierto || isOpenNow(p, now)) : [], [pymes, f, abierto, now])
   const destacados = useMemo(() => patrocinados(resultados), [resultados])
+  // Demanda local: registra la búsqueda aplicada de forma agregada y anónima (sin usuario ni IP). Se espera a que
+  // la persona deje de escribir y no se repite la misma búsqueda.
+  const ultimaRegistrada = useRef('')
+  useEffect(() => {
+    if (!pymes) return
+    const q = f.q.trim(), rubro = f.rubro || '', consulta = normalizar(q)
+    if (!consulta && !rubro) return
+    const comunaId = comunas.find(c => c.nombre === f.comuna)?.id ?? null
+    const firma = `${consulta}|${rubro}|${comunaId ?? 0}`
+    const timer = window.setTimeout(() => {
+      if (ultimaRegistrada.current === firma) return
+      ultimaRegistrada.current = firma
+      api('/explorar/busquedas', { method: 'POST', body: { q, rubro: rubro || null, comuna_id: comunaId, resultados: resultados.length } }).catch(() => undefined)
+    }, 900)
+    return () => window.clearTimeout(timer)
+  }, [f.q, f.rubro, f.comuna, pymes, comunas, resultados.length])
   const activa = (c: Categoria) => c.rubro ? f.rubro === c.rubro : c.q ? normalizar(f.q) === normalizar(c.q) : !!c.ofertas && f.ofertas
   const alternar = (c: Categoria) => {
     if (c.q) setTexto(activa(c) ? '' : c.q)

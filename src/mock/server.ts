@@ -17,11 +17,13 @@ import { CONSULTAS_NO_DISPONIBLES, FICHA_PUBLICA_SIN_DUENO } from '../shared/fic
 import { desdeBase64, IMAGEN_AJENA, IMAGEN_INVALIDA, IMAGEN_PESADA, IMAGENES_AGOTADAS, MAX_IMAGENES_POR_USUARIO, revisarImagen } from '../shared/imagenes'
 import { limitesDe, mensajeDemasiados, STATUS_DEMASIADOS, sumaEvento, type Limite } from '../shared/limites'
 import { documentosFaltantes } from '../shared/documentos'
-import { DIAS_EVENTOS_CAMPANAS, kpisNegocio, kpisPlataforma } from '../shared/kpis'
+import { DIAS_EVENTOS_CAMPANAS, ingresosMensuales, kpisNegocio, kpisPlataforma } from '../shared/kpis'
 import { ordenAdopciones, PRIORIDAD_SOLO_DISPONIBLES } from '../shared/prioridad'
 import { aprobarDocumentos, documentosDe, registerDocumentosRoutes } from './documentos'
 import { abrirChatHallazgo, registerChatRoutes } from './chat'
 import { registerModeracionRoutes } from './moderacion'
+import { registerProspectoRoutes } from './prospectos'
+import { registerDemandaRoutes } from './demanda'
 import { TIPOS_MURO, validarContenidoMuro } from '../shared/muro'
 
 z.config(z.locales.es())
@@ -157,8 +159,8 @@ const pymeResumen = (p: Pyme) => {
     sucursales: sucursalesPublicas(p), cupones: cuponesDe(c => c.pyme_id === p.id), sin_reclamar: p.origen === 'publica',
   }
 }
-// En Explorar: negocios validados y fichas con información pública (sin dueño, en gris y sin sello).
-const enVitrina = (p: Pyme) => p.estado_verificacion === 'aprobada' || p.origen === 'publica'
+// En Explorar: negocios validados y fichas con información pública aún sin reclamar (sin dueño, en gris y sin sello).
+const enVitrina = (p: Pyme) => p.estado_verificacion === 'aprobada' || (p.origen === 'publica' && !p.reclamada_por_pyme_id)
 
 // ---------- Esquemas ----------
 // Autoría de los registros clínicos: se conserva al guardar la ficha completa.
@@ -1363,6 +1365,22 @@ on('GET', '/admin/resumen', req => {
   const desde = hace(30)
   // Ingreso mensual recurrente: suma de la tarifa del plan que rige hoy en cada Pyme verificada.
   const planes = db.pymes.filter(p => p.estado_verificacion === 'aprobada').map(p => estadoPlan(p.id))
+  const pagosConfirmados = db.pagos.filter(p => p.estado === 'confirmado')
+  const porComuna = new Map<string, number>()
+  for (const p of db.pymes.filter(x => x.estado_verificacion === 'aprobada')) {
+    const comuna = comunaNombre(p.comuna_id)
+    porComuna.set(comuna, (porComuna.get(comuna) ?? 0) + 1)
+  }
+  const nuevasPymes = db.pymes.filter(p => p.origen !== 'publica').sort((a, b) => b.creado_en.localeCompare(a.creado_en)).slice(0, 8)
+    .map(p => ({ tipo: 'pyme', titulo: `Nueva Pyme: ${p.nombre_comercial}`, detalle: `${p.rubro} · ${comunaNombre(p.comuna_id)}`, fecha: p.creado_en }))
+  const pagosRecientes = pagosConfirmados.slice().sort((a, b) => b.pagado_en.localeCompare(a.pagado_en)).slice(0, 8).map(pg => {
+    const sus = db.suscripciones.find(s => s.id === pg.suscripcion_id)
+    const pyme = db.pymes.find(p => p.id === sus?.pyme_id)
+    return { tipo: 'pago', titulo: `Pago confirmado: ${pyme?.nombre_comercial ?? ''}`, detalle: `${pg.monto_clp} CLP`, fecha: pg.pagado_en }
+  })
+  const nuevasOngs = db.ongs.slice().sort((a, b) => b.creado_en.localeCompare(a.creado_en)).slice(0, 8)
+    .map(o => ({ tipo: 'ong', titulo: `Nueva ONG: ${o.nombre}`, detalle: comunaNombre(o.comuna_id), fecha: o.creado_en }))
+  const actividad = [...nuevasPymes, ...pagosRecientes, ...nuevasOngs].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.titulo.localeCompare(a.titulo)).slice(0, 8)
   return {
     por_plan: PLANES.map(pl => ({ codigo: pl.codigo, nombre: pl.nombre, pymes: planes.filter(e => e.plan.id === pl.id).length })),
     mrr: planes.reduce((n, e) => n + e.plan.precio_mensual_clp, 0),
@@ -1377,10 +1395,13 @@ on('GET', '/admin/resumen', req => {
     pymes_pendientes: db.pymes.filter(p => p.estado_verificacion === 'pendiente').length,
     reportes_abiertos: db.reportes.filter(r => r.estado === 'abierto').length,
     escaneos: db.escaneos.length,
-    ingresos_30d: db.pagos.filter(p => p.estado === 'confirmado' && p.pagado_en > desde).reduce((n, p) => n + p.monto_clp, 0),
+    ingresos_30d: pagosConfirmados.filter(p => p.pagado_en > desde).reduce((n, p) => n + p.monto_clp, 0),
     ong_pendientes: db.ongs.filter(o => o.estado_verificacion === 'pendiente').length,
     animales_disponibles: db.animales.filter(visible).length,
     kpis: kpisDeLaPlataforma(desde),
+    ingresos_mensuales: ingresosMensuales(pagosConfirmados),
+    pymes_por_comuna: [...porComuna].map(([comuna, pymes]) => ({ comuna, pymes })).sort((a, b) => b.pymes - a.pymes || a.comuna.localeCompare(b.comuna, 'es')),
+    actividad,
   }
 })
 
@@ -1527,6 +1548,8 @@ registerSuiteRoutes({ on, auth, parse, fail, miPyme, planDe, estadoPlan, exigirC
 registerDocumentosRoutes({ on, auth, parse, fail, miPyme })
 const { ladoDe } = registerChatRoutes({ on, auth, parse, fail, miPyme, miOng, permisosEnPyme })
 registerModeracionRoutes({ on, auth, parse, fail, visible, ladoDe })
+registerProspectoRoutes({ on, auth, parse, fail, comunaNombre, nombreUsuario })
+registerDemandaRoutes({ on, auth, parse, fail, comunaNombre })
 
 // ---------- Enrutador ----------
 function match(pattern: string, path: string): Record<string, string> | null {

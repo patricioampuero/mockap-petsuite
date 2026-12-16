@@ -13,10 +13,12 @@ export type Pyme = {
   horario: Record<string, string>; servicios: string[]; foto_portada: string | null; estado_verificacion: 'pendiente' | 'aprobada' | 'rechazada' | 'suspendida'; creado_en: string
   // 'publica': ficha con datos públicos, sin dueño ni RUT (propietario_id y rut_empresa son null en la base).
   origen: 'registro' | 'publica'
+  reclamada_por_pyme_id?: string | null
+  reclamada_en?: string | null
 }
-export const PYME = 'p.id, p.propietario_id, p.nombre_comercial, p.rut_empresa, p.rubro, p.descripcion, p.comuna_id, p.direccion, p.latitud, p.longitud, p.telefono, p.whatsapp, p.horario, p.servicios, p.foto_portada, p.estado_verificacion, p.creado_en, p.origen'
-/** En Explorar: negocios validados y fichas con información pública (sin dueño, en gris y sin sello). */
-export const EN_VITRINA = "(p.estado_verificacion = 'aprobada' or p.origen = 'publica')"
+export const PYME = 'p.id, p.propietario_id, p.nombre_comercial, p.rut_empresa, p.rubro, p.descripcion, p.comuna_id, p.direccion, p.latitud, p.longitud, p.telefono, p.whatsapp, p.horario, p.servicios, p.foto_portada, p.estado_verificacion, p.creado_en, p.origen, p.reclamada_por_pyme_id, p.reclamada_en'
+/** En Explorar: negocios validados y fichas con información pública aún sin reclamar (sin dueño, en gris y sin sello). */
+export const EN_VITRINA = "(p.estado_verificacion = 'aprobada' or (p.origen = 'publica' and p.reclamada_por_pyme_id is null))"
 export type Suscripcion = { id: string; pyme_id: string; plan_id: number; inicio: string; fin: string; estado: 'pendiente' | 'activa' | 'vencida' | 'cancelada' }
 export type Sucursal = {
   id: string; pyme_id: string; nombre: string; comuna_id: number; direccion: string | null; latitud: string | null; longitud: string | null; telefono: string | null; whatsapp: string | null

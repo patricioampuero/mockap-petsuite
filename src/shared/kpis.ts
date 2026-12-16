@@ -66,6 +66,25 @@ export const DIAS_EVENTOS_CAMPANAS = 104
 export const topPorConteo = (conteos: Map<string, number>, max = 5) =>
   [...conteos].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, max)
 
+/** Claves «AAAA-MM» de los últimos `n` meses (incluido el actual), en UTC, de más antiguo a más reciente. */
+export function mesesRecientes(n = 6, ahora = Date.now()): string[] {
+  const base = new Date(ahora)
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() - (n - 1 - i), 1))
+    return d.toISOString().slice(0, 7)
+  })
+}
+
+/** Suma de pagos confirmados por mes para el historial de ingresos del panel del asesor. */
+export function ingresosMensuales(pagos: { monto_clp: number; pagado_en: string }[], n = 6, ahora = Date.now()) {
+  const meses = mesesRecientes(n, ahora), total = new Map(meses.map(m => [m, 0]))
+  for (const p of pagos) {
+    const mes = p.pagado_en.slice(0, 7)
+    if (total.has(mes)) total.set(mes, total.get(mes)! + p.monto_clp)
+  }
+  return meses.map(mes => ({ mes, monto: total.get(mes)! }))
+}
+
 /** KPI de la plataforma para el panel del administrador: tráfico de Explorar, contacto y canjes de cupones con ONG. */
 export function kpisPlataforma(totales: Record<EventoKpi['tipo'], number>, visitasPorNegocio: Map<string, number>, canjesPorOng: Map<string, number>) {
   return {

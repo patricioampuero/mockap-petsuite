@@ -7,6 +7,7 @@ import type { TipoToken } from '../shared/cuentas'
 import type { ArchivoDocumento } from '../shared/documentos'
 import type { TipoReporte } from '../shared/moderacion'
 import type { TipoMuro } from '../shared/muro'
+import type { EstadoProspecto, PlanInteres, TipoGestion } from '../shared/prospectos'
 
 export type Rubro = 'veterinaria' | 'tienda' | 'peluqueria' | 'otro'
 export type Verificacion = 'pendiente' | 'aprobada' | 'rechazada' | 'suspendida'
@@ -29,7 +30,9 @@ export type Escaneo = { id: string; medalla_id: string; ocurrido_en: string }
 export type MensajeQr = { id: string; medalla_id: string; remitente_nombre: string | null; remitente_contacto: string | null; mensaje: string; latitud: string | null; longitud: string | null; estado: 'nuevo' | 'leido' | 'respondido'; enviado_en: string }
 export type Acceso = { id: string; mascota_id: string; pyme_id: string; otorgado_por: string; permiso: 'lectura' | 'escritura'; vigente_hasta: string; revocado_en: string | null }
 // origen 'publica': ficha armada con datos públicos, sin dueño (propietario_id y rut_empresa vacíos; null en la base).
-export type Pyme = { id: string; propietario_id: string; nombre_comercial: string; rut_empresa: string; rubro: Rubro; descripcion: string | null; comuna_id: number; direccion: string | null; latitud: string | null; longitud: string | null; telefono: string | null; whatsapp: string | null; horario: Record<string, string>; servicios: string[]; foto_portada?: string | null; estado_verificacion: Verificacion; origen: 'registro' | 'publica'; fuente: string | null; creado_en: string }
+export type Pyme = { id: string; propietario_id: string; nombre_comercial: string; rut_empresa: string; rubro: Rubro; descripcion: string | null; comuna_id: number; direccion: string | null; latitud: string | null; longitud: string | null; telefono: string | null; whatsapp: string | null; horario: Record<string, string>; servicios: string[]; foto_portada?: string | null; estado_verificacion: Verificacion; origen: 'registro' | 'publica'; fuente: string | null; creado_en: string; reclamada_por_pyme_id?: string | null; reclamada_en?: string | null }
+export type ProspectoCrm = { id: string; pyme_id: string | null; nombre_negocio: string; comuna_id: number; rubro: Rubro; telefono: string | null; correo: string | null; estado: EstadoProspecto; plan_interes: PlanInteres | null; responsable_id: string | null; ultimo_contacto: string | null; proximo_seguimiento: string | null; observaciones: string | null; creado_en: string; actualizado_en: string }
+export type ProspectoGestion = { id: string; prospecto_id: string; autor_id: string | null; tipo: TipoGestion; nota: string; ocurrido_en: string }
 // Multitenant: una Pyme (empresa) tiene su casa matriz (los datos de la Pyme) y sucursales adicionales.
 export type Sucursal = { id: string; pyme_id: string; nombre: string; comuna_id: number; direccion: string | null; latitud: string | null; longitud: string | null; telefono: string | null; whatsapp: string | null; horario: Record<string, string>; descripcion: string | null; servicios: string[]; creado_en: string }
 // Equipo interno: cuentas de jefes de local o personal clínico con permisos por módulo. sucursal_id null = casa matriz.
@@ -138,11 +141,14 @@ export type Db = {
   conversaciones: ConversacionRow[]
   mensajes_chat: MensajeChatRow[]
   secretos_chat: SecretoChatRow[]
+  prospectos_crm: ProspectoCrm[]
+  prospecto_gestiones: ProspectoGestion[]
+  busquedas_explorar: { dia: string; comuna_id: number; rubro: string; consulta: string; resultados: number; total: number }[]
 }
 
-// v10: chat con quien encuentra una mascota. Los datos anteriores se descartan.
-export const STORAGE_KEY = 'petsuite-mock-db-v11'
-try { for (const old of ['petsuite-mock-db-v1', 'petsuite-mock-db-v2', 'petsuite-mock-db-v3', 'petsuite-mock-db-v4', 'petsuite-mock-db-v5', 'petsuite-mock-db-v6', 'petsuite-mock-db-v7', 'petsuite-mock-db-v8', 'petsuite-mock-db-v9', 'petsuite-mock-db-v10']) localStorage.removeItem(old) } catch { /* sin almacenamiento */ }
+// v12: CRM de prospectos y vínculo de fichas públicas. Los datos anteriores se descartan.
+export const STORAGE_KEY = 'petsuite-mock-db-v12'
+try { for (const old of ['petsuite-mock-db-v1', 'petsuite-mock-db-v2', 'petsuite-mock-db-v3', 'petsuite-mock-db-v4', 'petsuite-mock-db-v5', 'petsuite-mock-db-v6', 'petsuite-mock-db-v7', 'petsuite-mock-db-v8', 'petsuite-mock-db-v9', 'petsuite-mock-db-v10', 'petsuite-mock-db-v11']) localStorage.removeItem(old) } catch { /* sin almacenamiento */ }
 export const CLAVE_DEMO = 'petsuite123'
 export { VERSION_PRIVACIDAD }
 
@@ -170,7 +176,7 @@ function seed(): Db {
     comunas: ['Osorno', 'Puerto Montt', 'Castro', 'Puerto Octay', 'Purranque', 'Puyehue', 'Río Negro', 'San Juan de la Costa', 'San Pablo', 'Calbuco', 'Cochamó', 'Fresia', 'Frutillar', 'Llanquihue', 'Los Muermos', 'Maullín', 'Puerto Varas', 'Ancud', 'Chonchi', 'Curaco de Vélez', 'Dalcahue', 'Puqueldón', 'Queilén', 'Quellón', 'Quemchi', 'Quinchao', 'Chaitén', 'Futaleufú', 'Hualaihué', 'Palena'].map((nombre, i) => ({ id: i + 1, nombre })),
     usuarios: [], sesiones: {}, mascotas: [], medallas: [], escaneos: [], mensajes: [], accesos: [], pymes: [], sucursales: [], miembros: [], catalogo: [], eventos: [], contactos_pymes: [],
     suscripciones: [], pagos: [], casos_cobranza: [], publicaciones: [], comentarios: [], reacciones: [], guardados: [], reportes: [], ongs: [], animales: [], solicitudes: [], eventos_adopcion: [],
-    banners: [], convenios: [], canjes: [], correos: [], solicitudes_privacidad: [], tokens_cuenta: [], limites: [], imagenes: [], documentos: [], conversaciones: [], mensajes_chat: [], secretos_chat: [],
+    banners: [], convenios: [], canjes: [], correos: [], solicitudes_privacidad: [], tokens_cuenta: [], limites: [], imagenes: [], documentos: [], conversaciones: [], mensajes_chat: [], secretos_chat: [], prospectos_crm: [], prospecto_gestiones: [], busquedas_explorar: [],
   }
   const user = (correo: string, rol: ApiRole, nombre: string, comuna: number) => {
     const creado = t()
@@ -329,6 +335,43 @@ function seed(): Db {
     db.secretos_chat.push({ secreto: uid().replace(/-/g, ''), conversacion_id: id, creado_en: creado })
   }
   db.solicitudes_privacidad.push({ id: uid(), usuario_id: tutor2, derecho: 'acceso', detalle: 'Quiero saber qué datos personales guarda PetSuite sobre mí.', estado: 'recibida', respuesta: null, creado_en: hace(3 * 1440), vence_en: dayOffset(27), respondido_en: null })
+
+  // CRM de ejemplo: negocios de la zona que aún no se inscriben y sus gestiones.
+  const prospecto = (p: Omit<ProspectoCrm, 'id' | 'creado_en' | 'actualizado_en'>) => {
+    const id = uid(), creado = t()
+    db.prospectos_crm.push({ ...p, id, creado_en: creado, actualizado_en: creado })
+    return id
+  }
+  const prospectoVet = prospecto({
+    pyme_id: null, nombre_negocio: 'Veterinaria Los Lagos', comuna_id: 1, rubro: 'veterinaria', telefono: '+56 64 234 5678', correo: 'contacto@vetloslagos.cl',
+    estado: 'interesado', plan_interes: 'plata', responsable_id: asesor, ultimo_contacto: dayOffset(-3), proximo_seguimiento: dayOffset(2),
+    observaciones: 'Solicita una demostración del catálogo y las métricas antes de decidir el plan.',
+  })
+  db.prospecto_gestiones.push(
+    { id: uid(), prospecto_id: prospectoVet, autor_id: asesor, tipo: 'llamada', nota: 'Primer contacto: pidió información de los planes Plata y Oro.', ocurrido_en: hace(7 * 1440) },
+    { id: uid(), prospecto_id: prospectoVet, autor_id: asesor, tipo: 'correo', nota: 'Le envié la comparativa de planes y quedó en responder esta semana.', ocurrido_en: hace(3 * 1440) },
+  )
+  const prospectoPelu = prospecto({
+    pyme_id: null, nombre_negocio: 'Peluquería Patitas Felices', comuna_id: 2, rubro: 'peluqueria', telefono: '+56 65 222 3344', correo: null,
+    estado: 'sin_contactar', plan_interes: 'bronce', responsable_id: asesor, ultimo_contacto: null, proximo_seguimiento: dayOffset(0),
+    observaciones: 'Aparece en la demanda de Puerto Montt; visitar el local.',
+  })
+  void prospectoPelu
+  prospecto({
+    pyme_id: null, nombre_negocio: 'Mascotas del Sur', comuna_id: 3, rubro: 'tienda', telefono: null, correo: 'hola@mascotasdelsur.cl',
+    estado: 'contactado', plan_interes: 'oro', responsable_id: asesor, ultimo_contacto: dayOffset(-1), proximo_seguimiento: dayOffset(5),
+    observaciones: 'Interesados en el plan Oro para varias sucursales de Chiloé.',
+  })
+
+  // Demanda local de ejemplo: búsquedas agregadas y anónimas de los últimos días.
+  db.busquedas_explorar.push(
+    { dia: dayOffset(-2), comuna_id: 1, rubro: 'veterinaria', consulta: 'veterinaria 24 horas', resultados: 1, total: 18 },
+    { dia: dayOffset(-1), comuna_id: 2, rubro: 'peluqueria', consulta: 'peluqueria canina', resultados: 4, total: 12 },
+    { dia: dayOffset(-3), comuna_id: 1, rubro: 'veterinaria', consulta: 'veterinaria de exoticos', resultados: 0, total: 9 },
+    { dia: dayOffset(-4), comuna_id: 3, rubro: 'otro', consulta: 'hotel para mascotas', resultados: 0, total: 7 },
+    { dia: dayOffset(-5), comuna_id: 0, rubro: 'veterinaria', consulta: 'vacunacion', resultados: 2, total: 20 },
+    { dia: dayOffset(-2), comuna_id: 1, rubro: 'tienda', consulta: 'alimento para gatos', resultados: 1, total: 11 },
+  )
   return db
 }
 
@@ -341,6 +384,9 @@ function stored(): Db | null {
     value.conversaciones ??= []
     value.mensajes_chat ??= []
     value.secretos_chat ??= []
+    value.prospectos_crm ??= []
+    value.prospecto_gestiones ??= []
+    value.busquedas_explorar ??= []
     return value
   } catch { return null /* almacenamiento no disponible o dañado */ }
 }
